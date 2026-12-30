@@ -12,6 +12,7 @@ scope, interpretation and limitations.
 | [Street Archive product catalog and stock](records/inventory/README.md) | Editable master records (JSON) and synthetic images (WebP) | Available; standalone product/variant catalog, fictional locations, reusable sample stock balances and one illustration per product style |
 | [Street Archive customers](records/customers/README.md) | Editable master records (JSON) | Available; 100 fictional US registered and guest customer profiles across 20 states and Washington, DC |
 | [Street Archive sales](records/sales/README.md) | Editable transaction records (JSON) | Available; 280 orders, 515 order items, 303 payments and 179 shipments anchored to a frozen `reference_time` |
+| [Street Archive workplace memos](workplace/README.md) | Internal memos (Markdown, built to Word) | Available; four staff memos for the optional Microsoft IQ add-on, including an internal-only note and a planted prompt injection |
 
 Return, inspection and refund case records are not included yet.
 
