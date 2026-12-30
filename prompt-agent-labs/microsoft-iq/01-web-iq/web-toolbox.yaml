@@ -1,0 +1,4 @@
+description: Public web search for one learner's Street Archive prompt agent
+tools:
+  - type: web_search
+    name: web

@@ -10,4 +10,5 @@ Build the Shopping Assistant in Foundry without hosting code. Complete the
 | [03 · Evaluations](03-evaluations/) | Run four return-workflow cases against your prompt agent and review what the evaluators got right or missed. |
 | [04 · Security and governance](04-security-and-governance/) | Review who can call your agent, what its tools can reach, and what you'd add before real customers use it. |
 | [05 · Web chat experience](05-user-interface/) | Share your agent through the portal's preview web app, then chat with it from a local web app that shows tool calls, versions, and traces. |
+| [Microsoft IQ (optional add-on)](microsoft-iq/) | Add Web IQ, Fabric IQ, and Work IQ to your agent, then answer a late-order question from all four IQs. Needs a Microsoft 365 tenant and Fabric capacity. |
 | [06 · Clean up](06-clean-up/) | Remove your prompt agent and learner-owned Toolbox connection without touching shared setup. |

@@ -36,6 +36,54 @@ connection. If you reused someone else's connection, leave it in place.
 Toolbox and `workshop-search`, `refund-policies-kb`, `inventory-mcp`, and
 `inventory-api` connections are still there.
 
+## If you did the Microsoft IQ add-on
+
+Skip this section if you didn't do the
+[Microsoft IQ add-on](../microsoft-iq/). Do it after step 1, so no agent
+still references what you delete. Delete only names that carry your
+`LAB_ID`.
+
+**A. Delete your web search Toolbox and its connection.** From the
+repository root, replace `demo` with your `LAB_ID`. Each command asks you to
+confirm.
+
+=== "macOS / Linux (bash)"
+
+    ```bash
+    lab_id=demo
+    endpoint=$(azd env get-value FOUNDRY_PROJECT_ENDPOINT --cwd setup-foundry) &&
+      test -n "$endpoint" &&
+      azd ai connection delete "street-archive-web-$lab_id" --project-endpoint "$endpoint" &&
+      azd ai toolbox delete "street-archive-web-$lab_id" --project-endpoint "$endpoint"
+    ```
+
+=== "Windows (PowerShell)"
+
+    ```powershell
+    $labId = 'demo'
+    $endpoint = azd env get-value FOUNDRY_PROJECT_ENDPOINT --cwd setup-foundry
+    if ($LASTEXITCODE -ne 0 -or -not $endpoint) { throw 'FOUNDRY_PROJECT_ENDPOINT is missing.' }
+    azd ai connection delete "street-archive-web-$labId" --project-endpoint $endpoint
+    if ($LASTEXITCODE -ne 0) { throw 'Connection deletion failed. Stop before deleting the Toolbox.' }
+    azd ai toolbox delete "street-archive-web-$labId" --project-endpoint $endpoint
+    ```
+
+**B. Delete your Fabric IQ connection.** In **Connected resources**, delete
+`fabric-iq-prompt-<LAB_ID>` if you used the azd path. If the portal created
+the connection when you added Fabric IQ, delete that one only if your agent
+was its sole user. If you aren't sure, leave it.
+
+**C. Delete your data agent.** In the Fabric workspace, delete
+`street-archive-orders-<LAB_ID>`. If you also use it in the hosted track,
+keep it until you finish there.
+
+**Check:** Your Toolbox, connections, and data agent are gone. Leave the
+shared Work IQ connection, the SharePoint site and memos, and the Fabric
+workspace and `street_archive` lakehouse. Your facilitator removes those. Your
+Work IQ sign-in consent stays with your account; you can revoke it from
+[My Apps](https://myapps.microsoft.com) if you want. The add-on's evaluation
+dataset and results also stay in the project.
+
 ## What cleanup leaves behind
 
 These steps don't delete the Lab 03 dataset or evaluation results, historical

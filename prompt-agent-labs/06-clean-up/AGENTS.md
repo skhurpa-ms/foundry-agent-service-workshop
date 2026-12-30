@@ -34,6 +34,8 @@ Read the root `AGENTS.md` and this folder's `README.md`. Use the cleanup-lab ski
 
 ## Cleanup
 - The README is the cleanup procedure. Leave the Lab 03 dataset and evaluation results in place. Treat setup teardown as a separate task.
+- If you did the Microsoft IQ add-on: after deleting the agent, ask before deleting each of the connection then Toolbox `street-archive-web-<LAB_ID>`, connection `fabric-iq-prompt-<LAB_ID>` (or the portal-created Fabric IQ connection if only this agent used it), and data agent `street-archive-orders-<LAB_ID>` in Fabric.
+- Microsoft IQ add-on: never delete the shared Work IQ connection (`WORKSHOP_WORKIQ_CONNECTION`), the SharePoint site, the Fabric workspace, or the `street_archive` lakehouse. Keep the add-on evaluation results.
 
 ## Known issues
 - If ownership is uncertain or another learner uses a resource, leave it in place.
