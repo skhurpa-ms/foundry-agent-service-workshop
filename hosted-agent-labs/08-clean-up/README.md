@@ -252,6 +252,51 @@ Now check that the agent can't be called:
 **Check:** The command reports that the agent wasn't found. Callers now get an
 error instead of an answer.
 
+## If you did the Microsoft IQ add-on
+
+Skip this section if you didn't do the
+[Microsoft IQ add-on](../microsoft-iq/). If you did, IQ.2 and IQ.3 created a
+few items that belong only to you. Deleting the agent in step 4 doesn't remove
+them. If you skipped IQ.3, leave out the `street-archive-work-iq-` line.
+
+=== "macOS / Linux (bash)"
+
+    ```bash
+    lab_id=$(azd env get-value LAB_ID)
+    azd ai toolbox delete "street-archive-work-iq-$lab_id"
+    azd ai toolbox delete "street-archive-fabric-iq-$lab_id"
+    azd ai connection delete "fabric-iq-$lab_id"
+    ```
+
+=== "Windows (PowerShell)"
+
+    ```powershell
+    $labId = azd env get-value LAB_ID
+    azd ai toolbox delete "street-archive-work-iq-$labId"
+    azd ai toolbox delete "street-archive-fabric-iq-$labId"
+    azd ai connection delete "fabric-iq-$labId"
+    ```
+
+Read each prompt and confirm. Then delete your Fabric data agent: in
+[Microsoft Fabric](https://app.fabric.microsoft.com), open your workshop
+workspace, select the **...** menu next to `street-archive-orders-<LAB_ID>`,
+and select **Delete**.
+
+**Check:** `azd ai toolbox list` no longer shows either toolbox, and your data
+agent is gone from the workspace.
+
+Leave the rest to whoever set it up:
+
+- **The Work IQ connection, memo site, and app registration** belong to your
+  facilitator. Don't delete them.
+- **A shared Fabric capacity or workspace** belongs to your facilitator too.
+- **A capacity that your own setup created** keeps billing every hour until you
+  pause or delete it. Step 5 deletes it with the rest of your setup
+  environment. If you're keeping the environment for now,
+  [pause the capacity](../../docs/microsoft-iq-tenant-setup.md#pause-and-resume-the-capacity).
+  Step 5 doesn't delete the Fabric workspace that setup created. Delete
+  `street-archive-<environment>` in Fabric from **Workspace settings**.
+
 ## 5. Delete the setup resources (your own environment only)
 
 If you ran setup with your own environment, follow

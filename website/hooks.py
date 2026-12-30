@@ -144,8 +144,10 @@ def on_files(files, config):
         staged = staging / destination
         staged.parent.mkdir(parents=True, exist_ok=True)
         parts = Path(destination).parts
-        optional = parts[1] == "optional"
-        subtopic = len(parts) > (4 if optional else 3)
+        # Add-on chapters, such as microsoft-iq, have no lab number and are optional.
+        nested = parts[1] == "optional"
+        optional = nested or not parts[1][:2].isdigit()
+        subtopic = len(parts) > (4 if nested else 3)
         kind = ("Optional" if optional else "Core") + (
             " subtopic" if subtopic else " extension" if optional else " lab"
         )

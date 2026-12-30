@@ -48,6 +48,11 @@ LESSON_ROUTES = [
     "labs/05-security-and-governance/01-security-in-this-workshop/",
     "labs/06-user-interface/",
     "labs/07-latency/",
+    "labs/microsoft-iq/",
+    "labs/microsoft-iq/01-web-iq/",
+    "labs/microsoft-iq/02-fabric-iq/",
+    "labs/microsoft-iq/03-work-iq/",
+    "labs/microsoft-iq/04-capstone/",
     "labs/08-clean-up/",
 ]
 PROMPT_ROUTES = [
@@ -64,6 +69,11 @@ PROMPT_ROUTES = [
         "04-security-and-governance",
         "04-security-and-governance/01-security-in-this-workshop",
         "05-user-interface",
+        "microsoft-iq",
+        "microsoft-iq/01-web-iq",
+        "microsoft-iq/02-fabric-iq",
+        "microsoft-iq/03-work-iq",
+        "microsoft-iq/04-capstone",
         "06-clean-up",
     )
 ]
@@ -1356,7 +1366,9 @@ class PreviewAcceptance(unittest.TestCase):
         expected = {
             route + "README.md"
             for route in LESSON_ROUTES
-            if not route.startswith(("labs/00-getting-ready/0", "labs/08-clean-up/"))
+            if not route.startswith(
+                ("labs/00-getting-ready/0", "labs/08-clean-up/", "labs/microsoft-iq/")
+            )
         }
         self.assertEqual(set(LESSON_DIAGRAMS), expected)
         for source, (_, image_name) in LESSON_DIAGRAMS.items():

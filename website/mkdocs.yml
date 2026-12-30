@@ -105,5 +105,11 @@ nav:
           - Security in this workshop: prompt-agents/04-security-and-governance/01-security-in-this-workshop/index.md
       - Web chat experience:
           - Web chat experience: prompt-agents/05-user-interface/index.md
+      - Microsoft IQ (optional add-on):
+          - Microsoft IQ: prompt-agents/microsoft-iq/index.md
+          - Web IQ: prompt-agents/microsoft-iq/01-web-iq/index.md
+          - Fabric IQ: prompt-agents/microsoft-iq/02-fabric-iq/index.md
+          - Work IQ: prompt-agents/microsoft-iq/03-work-iq/index.md
+          - Capstone: prompt-agents/microsoft-iq/04-capstone/index.md
       - Clean up:
           - Clean up: prompt-agents/06-clean-up/index.md

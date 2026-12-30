@@ -68,6 +68,37 @@ For how the labs handle identity, roles, and security risks, see
 [Security in this workshop](../hosted-agent-labs/05-security-and-governance/01-security-in-this-workshop/)
 and the more detailed [security reference](security.md).
 
+## Microsoft IQ add-on (optional)
+
+The optional [Microsoft IQ add-on](../hosted-agent-labs/microsoft-iq/) gives the
+same hosted agent two more toolboxes. Each one runs as the signed-in learner.
+
+```mermaid
+flowchart LR
+    Agent[Foundry hosted agent] --> Existing[Lab 03 toolbox / Web IQ search]
+    Agent --> FabricBox[Fabric IQ toolbox]
+    Agent --> WorkBox[Work IQ toolbox]
+    FabricBox -->|Learner's Entra token| DataAgent[Fabric data agent]
+    DataAgent --> Lakehouse[street_archive lakehouse on an F capacity]
+    WorkBox -->|OAuth2 delegated token, retrieve only| WorkIQ[Work IQ MCP server]
+    WorkIQ --> Memos[SharePoint memo site]
+```
+
+- Web IQ (IQ.1) is the web search the agent already has. It adds no Azure
+  resources, and a code check keeps private details out of search queries.
+- Fabric IQ (IQ.2) uses a project connection that passes on the learner's own
+  token. The data agent can read only what that learner can read in Fabric.
+  The capacity must be in the Foundry project's region.
+- Work IQ (IQ.3) uses one project connection that a facilitator creates, with
+  an app registration in the same Entra tenant. The toolbox allows only the
+  `retrieve` tool, and the tenant's Work IQ policy blocks writes. The agent
+  screens memo text in code and treats it as data.
+- The capstone (IQ.4) combines the three and adds no resources.
+
+The [tenant setup guide](microsoft-iq-tenant-setup.md) covers what a
+facilitator prepares, and the [security reference](security.md#microsoft-iq-add-on)
+covers roles and threats.
+
 ## References
 
 - [Foundry hosted agents](https://learn.microsoft.com/azure/ai-foundry/agents/concepts/hosted-agents?view=foundry)

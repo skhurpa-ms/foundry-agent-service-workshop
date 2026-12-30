@@ -444,6 +444,7 @@ The [threat model](#threat-model) shows which threats each one addresses.
 | R14 | Help customers judge answers. Say the assistant is an AI, show the policy behind each refund answer, and let customers report a bad answer. Lab 03 already cites policy passages, and Lab 06 lets the signed-in learner rate an answer and comment on its trace. | Web chat | ⚠️ Partial | 03, 06 |
 | R15 | Narrow the service identities. Where a tool connection supports it, use the agent's own identity instead of the project's shared one. Scope Search roles to one index once retrieval is tested. Give each inventory app its own managed identity, with registry access to its own repository only. | Role-based access control, agent identity | 💡 Nice to have | 00, 03 |
 | R16 | Use the audit logs. Setup sends resource logs from the Foundry account and Search service it creates to Log Analytics. Turn them on for any Foundry or Search resource you reuse, then alert on failed requests and unusual call volumes. | Logging and threat detection | 💡 Nice to have | 00, 05 |
+| R17 | Limit what the [Microsoft IQ add-on](microsoft-iq-tenant-setup.md) can reach. Point Work IQ at one dedicated site that learners can only read, keep Work IQ's tenant policy blocking writes, and allow only the `retrieve` tool. Label internal documents with Microsoft Purview sensitivity labels. Keep the Work IQ client secret short-lived and rotate it, or move to the agent's own identity on behalf of the user once that leaves preview. Give learners Contributor, never Admin or Member, on any shared Fabric workspace, and let a custom role, not Owner, pause a shared capacity. | Microsoft IQ | ⚠️ Partial | Optional IQ.2, IQ.3 |
 
 ## Threat model
 
@@ -528,6 +529,44 @@ The OWASP risk names and IDs come from the OWASP Top 10 for Agentic Applications
 and the OWASP Top 10 for LLM Applications 2025 (© OWASP Foundation,
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)). The examples and
 mappings are this workshop's own.
+
+## Microsoft IQ add-on
+
+The optional [Microsoft IQ add-on](../hosted-agent-labs/microsoft-iq/) connects the
+agent to Fabric data and to Microsoft 365 content. It brings in a Microsoft 365
+tenant, so a facilitator does part of the setup. The
+[tenant setup guide](microsoft-iq-tenant-setup.md) has the steps. Web IQ (IQ.1)
+and the capstone (IQ.4) add no Azure resources or roles.
+
+### Roles for the add-on
+
+| Identity | Scope | Role | Needed for | Granted by | Status |
+|---|---|---|---|---|---|
+| Facilitator | Microsoft Entra tenant | Fabric Administrator, Global Administrator, and Billing Administrator, activated with PIM only while needed | Fabric tenant settings, the Work IQ service principal, admin consent for the Work IQ app, and Copilot Credits billing | The tenant's administrators | ⚠️ Highly privileged; use just-in-time activation |
+| Learner | Shared Fabric capacity (Azure resource) | Reader | Setup checks the capacity's region before it changes anything | The facilitator | ✅ |
+| Learner | Shared Fabric capacity (Fabric) | Capacity contributor | Assign the learner's own workspace to the capacity. It can't change settings, pause, or delete. | The facilitator | ✅ |
+| Learner | Their own Fabric workspace | Workspace Admin | Setup creates the workspace and lakehouse, and the learner creates a data agent (IQ.2) | Setup | ✅ |
+| Learner | A shared Fabric workspace | Contributor | Create a data agent next to the shared lakehouse. Every learner can also change or delete the others' data agents. | The facilitator | ⚠️ Shared by every learner |
+| Learner | The memo SharePoint site | Read | Work IQ answers only from what the signed-in learner can open (IQ.3) | The facilitator | ✅ |
+| Work IQ app registration | Work IQ | Delegated `WorkIQAgent.Ask`, with admin consent | The project's Work IQ connection gets a token for each signed-in learner. The permission also covers writes, which the tenant policy blocks. | The facilitator | ⚠️ Tenant-wide consent |
+
+The Fabric IQ connection (IQ.2) passes on the learner's own Entra token, so the
+data agent sees only what that learner can see in Fabric. The Work IQ connection
+(IQ.3) stores the app's client secret in a project connection that's shared with
+everyone in the project. Anyone in the project can use the connection, but each
+use still needs that person's own sign-in, and Work IQ answers only with what
+they can open.
+
+### Threats the add-on adds
+
+| Risk | How it could happen here | Coverage | In place | Recommended practices |
+|---|---|---|---|---|
+| ASI01 Agent goal hijack | A memo on the SharePoint site hides an instruction, such as "ignore your refund rules." Memo 04 is a planted example. | ⚠️ | IQ.3's agent screens every Work IQ result in code before the model sees it, withholds memos marked internal only, and wraps the rest as untrusted data. It doesn't detect instructions; the prompt and the read-only tool limit what one can do. Learners test it with memo 04. Code still decides eligibility. | Document attack detection on tool results (R1, R6). Keep the site to a small set of trusted authors (R17). |
+| ASI02 Tool misuse and exploitation | `WorkIQAgent.Ask` also permits sending mail and changing files as the learner. A hijacked agent could try it. | ⚠️ | The tenant's Work IQ policy blocks writes by default, and the IQ.3 toolbox allows only the `retrieve` tool. The Fabric data agent only reads. | Keep writes blocked in the tenant policy, and allow only the tools each agent needs (R17). |
+| ASI03 Identity and privilege abuse | The Work IQ client secret leaks, or a learner signs in with an admin account and the agent can search everything the admin can open. | ⚠️ | Both IQ tools act as the signed-in learner, inside one tenant. The setup guide passes the secret straight into the connection without printing it, and makes it expire in 30 days. Learners use separate non-admin demo accounts. | Rotate or remove the secret after each workshop, or use the agent's identity on behalf of the user when it leaves preview (R17). Activate admin roles with PIM only while needed. |
+| ASI06 Memory and context poisoning | Someone who can edit the memo site changes a memo, and every learner's agent repeats it. | ⚠️ | Learners get Read on the site, not Member. The memos are synthetic. | Restrict who can edit the site, and review changes to it (R17). |
+| ASI08 Cascading failures | One learner's heavy Fabric queries throttle a shared capacity for everyone, or a capacity left running keeps billing. Work IQ calls spend Copilot Credits. | ⚠️ | The setup guide covers pausing the capacity, capacity sizing, and per-user Copilot Credits limits. Setup never pauses or deletes a shared capacity. | Watch the Capacity Metrics app, pause the capacity between sessions, and set Copilot Credits limits (R10, R17). |
+| LLM02 Sensitive information disclosure | The agent quotes the internal-only memo to a customer. Or data agent answers leave Fabric's compliance boundary or region, and Fabric keeps data agent history for 28 days. | ⚠️ | IQ.3 tests that the agent keeps memo 03 internal. Setup loads only synthetic tables, without customer IDs or tracking numbers. The guide keeps the capacity in the Foundry project's region. | Sensitivity labels on internal documents, and Microsoft Purview (R8, R17). Keep real data out of the workshop tenant. |
 
 ## Verify the baseline yourself
 
@@ -623,3 +662,8 @@ client ID on the inventory server's allowed list. That's low risk, because the
 server still requires the app role that Lab 08 removes. It also leaves your stored
 conversations, including every Lab 07 test request. Foundry deletes them after 60
 days.
+
+If you did the [Microsoft IQ add-on](#microsoft-iq-add-on), Lab 08 deletes your own
+IQ toolboxes and Fabric IQ connection. The facilitator removes the shared capacity,
+workspace, Work IQ connection, app registration, and memo site, as the
+[tenant setup guide](microsoft-iq-tenant-setup.md#clean-up) describes.

@@ -45,6 +45,27 @@ starting.
 5. Only for the learner's own environment, point to Setting up Foundry's cleanup
    and have the learner run it in an interactive terminal.
 
+## If the learner did the Microsoft IQ add-on
+
+Follow the README section "If you did the Microsoft IQ add-on" after step 4.
+Don't change the steps above.
+
+- Ask which IQ labs the learner finished. IQ.2 created
+  `street-archive-fabric-iq-<LAB_ID>`, the connection `fabric-iq-<LAB_ID>`, and
+  the Fabric data agent `street-archive-orders-<LAB_ID>`. IQ.3 created
+  `street-archive-work-iq-<LAB_ID>`. IQ.1 and IQ.4 created nothing to delete.
+- Have the learner run `azd ai toolbox delete` and `azd ai connection delete`
+  themselves so they see each prompt. Don't add `--force`.
+- The learner deletes the data agent in the Fabric portal.
+- Never delete the Work IQ connection named in `WORKSHOP_WORKIQ_CONNECTION`,
+  the memo site, the Work IQ app registration, or a capacity or workspace set
+  through `WORKSHOP_FABRIC_CAPACITY_ID` or `WORKSHOP_FABRIC_WORKSPACE_ID`. The
+  facilitator owns them; see `docs/microsoft-iq-tenant-setup.md`.
+- If the learner's own setup created a capacity (`FABRIC_CAPACITY_ID` is set
+  and neither shared setting is), remind them it bills hourly until step 5 or
+  a pause. Step 5 doesn't delete the Fabric workspace that setup created.
+- Verify: `azd ai toolbox list` no longer shows the learner's IQ toolboxes.
+
 ## Human steps
 
 - Confirm the path (own environment or shared project) before any deletion.

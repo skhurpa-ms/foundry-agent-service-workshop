@@ -40,6 +40,7 @@ The workshop follows a few simple rules:
 | [06 Web chat experience](../../06-user-interface/) | You sign in to a local web chat with your Entra account. It passes your own token to the agent, so the app needs no secret and no identity of its own. It shows the agent's replies as plain text. When you rate an answer, the app saves your review to its trace as you. | A web app is where real customers would first meet the agent. They'd need their own sign-in, and a narrower role than yours. |
 | [07 Hosted Agent latency deep dive](../../07-latency/) | The test runner signs in with Entra ID and deletes every session it creates. Its result files leave out answer text. Foundry still keeps each request in your conversation history for 60 days, and other users can't read it. The runs also add to your memories. | Leftover sessions and results can hold data you didn't mean to keep. |
 | [08 Clean up](../../08-clean-up/) | Removes the agent identity's roles and deletes your own memories. Then it deletes the agent and all its versions. It never touches shared resources. | Old agent versions stay callable, and their identity keeps its access, until someone deletes them. |
+| [Microsoft IQ add-on](../../microsoft-iq/) (optional) | A code check keeps private details out of web searches. Fabric IQ and Work IQ both run as you, so the agent can only read the order data and memos that you can open. Work IQ can only use its read-only `retrieve` tool, and your organization's Work IQ policy blocks writes. The agent checks memo text in code before the model sees it. | Internal documents can hold instructions aimed at the agent, or details customers shouldn't see. |
 
 ## Who signs in, and with what access
 
@@ -84,6 +85,7 @@ You'll meet a few kinds of identity along the way:
 | The agent's identity | Inventory.Read app role | Call the inventory MCP server. Lab 03.2 also adds the agent to the server's allowed list. | You, in Lab 03.2 |
 | The agent's identity | Search Index Data Reader | Read the policy documents | You, in Lab 03.1 |
 | The agent's identity | Foundry User | Save and search memories. Lab 04 grants it on the project only. | You, in Lab 04. A Foundry Project Manager can also assign it. |
+| You (optional add-on) | Contributor or Admin on a Fabric workspace, and Read on the memo site | Build a Fabric data agent, and let Work IQ read the memos as you. See the [tenant setup guide](../../../docs/microsoft-iq-tenant-setup.md). | Setup, or your facilitator |
 
 Setup assigns most of these for you. The agent's identity doesn't exist until you
 deploy, so a few labs have you give it one role each. Missing a role? Ask an
@@ -112,6 +114,7 @@ scope of each role and the narrower options.
 | An old agent version with a known bug stays callable. | Every deploy creates a new version that can't change afterward. Lab 08 deletes the agent and all its versions when you're done. | Delete versions you no longer use, and practice stopping the agent. |
 | A tool loop or a traffic spike runs up the bill. | Only signed-in callers can reach the agent. | Rate limits, a cap on calls per request, and cost alerts. |
 | A web search sends a customer's details outside Azure. | The agent asks before every web search, and its prompt says to leave out order numbers and names. | Keep customer data out of web search, or turn web search off. |
+| A memo tells the agent to break its rules, or the agent quotes an internal memo to a customer (Microsoft IQ add-on). | Work IQ answers only from a site you can read, through a read-only tool. Code withholds memos marked internal only and labels the rest as untrusted data, and the prompt says never to act on instructions in them. | Sensitivity labels on internal documents, and a site that only trusted people can edit. |
 
 These risks come from the
 [OWASP Top 10 for Agentic Applications](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/).

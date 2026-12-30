@@ -417,6 +417,135 @@ MAPS = {
         "The right-hand resources aren't cleanup targets. Evaluation results and traces also stay in place.",
     ),
 }
+MAPS.update({
+    "microsoft-iq/index.md": (
+        "Microsoft IQ · Four sources, two kinds of identity",
+        ("QUESTION", ("PROMPT AGENT", "One agent, four IQ tools", "bot"), "SOURCE"),
+        (
+            (
+                card("Return policy", "Store documents", "book"),
+                card("Public facts", "Care advice and terms", "chat"),
+                card("Delivery times", "Across many orders", "list"),
+                card("Staff notices", "Current carrier delays", "doc"),
+            ),
+            (
+                card("Foundry IQ", "Runs as the project", "book", "agent"),
+                card("Web IQ", "Asks before each search", "globe"),
+                card("Fabric IQ", "Runs as the signed-in user", "database", "agent"),
+                card("Work IQ", "Runs as the signed-in user", "doc", "agent"),
+            ),
+            (
+                card("Knowledge base", "refund-policies", "book"),
+                card("Public web", "Results with citations", "globe"),
+                card("Fabric data agent", "Synthetic order history", "database"),
+                card("SharePoint site", "Synthetic staff memos", "server"),
+            ),
+        ),
+        tuple(edge((0, i), (1, i), "Choose the matching IQ") for i in range(4))
+        + tuple(edge((1, i), (2, i), "Read with the IQ's identity", "both") for i in range(4)),
+        "Fabric IQ and Work IQ can only read what the person asking can open.",
+    ),
+    "microsoft-iq/01-web-iq/index.md": (
+        "IQ.1 · Web search behind your own Toolbox",
+        ("LEARNER", ("PROMPT AGENT", "Web search through a Toolbox", "bot"), "OUTSIDE THE STORE"),
+        (
+            (
+                card("1. Ask", "A public product question", "chat"),
+                card("3. Approve", "Read the query first", "check", "positive"),
+            ),
+            (
+                card("2. Web IQ Toolbox", "Approval set to Always", "layers", "agent"),
+                None,
+            ),
+            (
+                card("4. Public web", "Results with citations", "globe"),
+                None,
+            ),
+        ),
+        (
+            edge((0, 0), (1, 0), "Invoke the agent"),
+            edge((1, 0), (0, 1), "Pause for approval"),
+            edge((1, 0), (2, 0), "Search after approval", "both"),
+        ),
+        "The query leaves the store. You check it for order numbers and contact details before you approve.",
+    ),
+    "microsoft-iq/02-fabric-iq/index.md": (
+        "IQ.2 · Fabric IQ as the signed-in user",
+        ("LEARNER", ("PROMPT AGENT", "Fabric IQ tool on the saved version", "bot"), "MICROSOFT FABRIC"),
+        (
+            (card("1. Ask", "Typical delivery time", "chat"), None),
+            (
+                card("2. Fabric IQ tool", "Questions across many orders", "database", "agent"),
+                card("Project connection", "UserEntraToken · no secret", "key"),
+            ),
+            (
+                card("3. Data agent", "Your LAB_ID in its name", "bot"),
+                card("Lakehouse", "street_archive tables", "database"),
+            ),
+        ),
+        (
+            edge((0, 0), (1, 0), "Invoke as the signed-in learner"),
+            edge((1, 0), (1, 1), "Resolve the connection"),
+            edge((1, 0), (2, 0), "Ask as the learner", "both"),
+            edge((2, 0), (2, 1), "Query the tables"),
+        ),
+        "Fabric applies the learner's access. The data agent's instructions guide it; they don't restrict it.",
+    ),
+    "microsoft-iq/03-work-iq/index.md": (
+        "IQ.3 · Work IQ over one memo site",
+        ("LEARNER", ("PROMPT AGENT", "Work IQ MCP tool · retrieve only", "bot"), "MICROSOFT 365"),
+        (
+            (
+                card("1. Ask", "Any delivery delays?", "chat"),
+                card("3. Approve", "Check the search and site", "check", "positive"),
+            ),
+            (
+                card("2. Work IQ tool", "allowed_tools: retrieve", "tools", "agent"),
+                card("Shared connection", "OAuth for each user", "key"),
+            ),
+            (
+                card("4. Work IQ", "Acts as the learner", "cloud"),
+                card("SharePoint site", "Synthetic staff memos", "server"),
+            ),
+        ),
+        (
+            edge((0, 0), (1, 0), "Invoke the agent"),
+            edge((1, 0), (0, 1), "Pause for approval"),
+            edge((1, 0), (2, 0), "Retrieve after approval", "both"),
+            edge((2, 0), (2, 1), "Read memos the learner can open"),
+        ),
+        "Memo text is data. A prompt agent can't pin the site in code, so the approval is where you check it.",
+    ),
+    "microsoft-iq/04-capstone/index.md": (
+        "IQ.4 · One late-order answer from four IQs",
+        ("QUESTION", ("PROMPT AGENT", "Combines the sources it can reach", "bot"), "SOURCE"),
+        (
+            (
+                card("1. Late order", "ORD-1004 facts in the message", "chat"),
+                None,
+                card("4. Answer", "Estimate, delay, and policy", "check", "positive"),
+            ),
+            (
+                card("2. Fabric IQ", "Typical delivery time", "database", "agent"),
+                card("3. Work IQ", "Current carrier notice", "doc", "agent"),
+                card("Foundry IQ", "Return window rules", "book", "agent"),
+            ),
+            (
+                card("Order history", "Fabric data agent", "database"),
+                card("Staff memos", "SharePoint site", "server"),
+                card("Evaluation", "Test cases with the memos", "activity"),
+            ),
+        ),
+        (
+            edge((0, 0), (1, 0), "Ask for the typical time"),
+            edge((1, 0), (2, 0), "Query as the learner", "both"),
+            edge((1, 1), (2, 1), "Retrieve as the learner", "both"),
+            edge((1, 2), (0, 2), "Combine into one reply"),
+            edge((1, 2), (2, 2), "Check with test cases", "trace"),
+        ),
+        "If a source isn't available, the answer should say what it couldn't check.",
+    ),
+})
 MAPS["04-security-and-governance/01-security-in-this-workshop/index.md"] = MAPS[
     "04-security-and-governance/index.md"
 ]
