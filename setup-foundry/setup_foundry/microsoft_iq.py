@@ -38,12 +38,13 @@ ARM_CAPACITY = re.compile(
 )
 GUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 
-# Tables for the Fabric data agent. Customers and payments stay out: the agent
-# answers order and delivery questions and doesn't need contact or payment details.
+# Tables for the Fabric data agent. It answers questions across many orders, such as
+# typical delivery times, so customers, payments, customer IDs, and tracking numbers
+# stay out.
 TABLES: dict[str, tuple[str, tuple[str, ...]]] = {
-    "orders": ("sales/orders.json", ()),
+    "orders": ("sales/orders.json", ("customer_id",)),
     "order_items": ("sales/order_items.json", ()),
-    "shipments": ("sales/shipments.json", ()),
+    "shipments": ("sales/shipments.json", ("tracking_number",)),
     "locations": ("inventory/locations.json", ()),
     "products": (
         "inventory/products.json",

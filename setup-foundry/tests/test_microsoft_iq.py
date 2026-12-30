@@ -116,7 +116,8 @@ class DataTests(unittest.TestCase):
         self.assertEqual(set(files), {"orders", "order_items", "shipments", "locations", "products",
                                       "product_variants"})
         everything = "\n".join(files.values()).lower()
-        for private in ("email", "phone", "card", "street_address"):
+        for private in ("email", "phone", "card", "street_address", "customer_id",
+                        "tracking_number"):
             header_names = [csv_text.splitlines()[0] for csv_text in files.values()]
             self.assertFalse(any(private in header for header in header_names), private)
         self.assertIn("sa-ord-", everything)

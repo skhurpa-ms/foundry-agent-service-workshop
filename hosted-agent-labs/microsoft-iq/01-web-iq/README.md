@@ -27,7 +27,7 @@ This add-on uses all four. Web IQ is the first one we'll make explicit.
 | --- | --- | --- | --- |
 | Foundry IQ | The return policy documents | The project's identity | [Lab 03.1](../../03-tools-toolbox/01-foundry-iq/) |
 | Web IQ | The public web | The platform, outside Azure | This lab |
-| Fabric IQ | Order and return history in Microsoft Fabric | The signed-in user | [IQ.2](../02-fabric-iq/) |
+| Fabric IQ | Order and delivery history in Microsoft Fabric | The signed-in user | [IQ.2](../02-fabric-iq/) |
 | Work IQ | Internal memos in Microsoft 365 | The signed-in user | [IQ.3](../03-work-iq/) |
 
 Web IQ is the only one where data leaves your boundary. That's why it gets a
