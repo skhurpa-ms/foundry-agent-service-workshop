@@ -43,6 +43,7 @@ jobs:
         run: python -m unittest discover -s hosted-agent-labs/04-memory -p test_lab.py
       - name: Test the Microsoft IQ add-on's stdlib checks
         run: |
+          python -m unittest discover -s hosted-agent-labs/microsoft-iq -p test_catch_up.py
           python -m unittest discover -s hosted-agent-labs/microsoft-iq/01-web-iq -p test_lab.py
           python -m unittest discover -s hosted-agent-labs/microsoft-iq/01-web-iq/shopping-assistant -p test_boundary.py
           python -m unittest discover -s hosted-agent-labs/microsoft-iq/02-fabric-iq -p test_lab.py

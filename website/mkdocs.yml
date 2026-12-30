@@ -79,6 +79,12 @@ nav:
           - Web chat experience: labs/06-user-interface/index.md
       - Hosted Agent latency:
           - Hosted Agent latency deep dive: labs/07-latency/index.md
+      - Microsoft IQ (optional add-on):
+          - Microsoft IQ: labs/microsoft-iq/index.md
+          - Web IQ: labs/microsoft-iq/01-web-iq/index.md
+          - Fabric IQ: labs/microsoft-iq/02-fabric-iq/index.md
+          - Work IQ: labs/microsoft-iq/03-work-iq/index.md
+          - Capstone: labs/microsoft-iq/04-capstone/index.md
       - Clean up:
           - Clean up: labs/08-clean-up/index.md
   - Configured agent labs:
