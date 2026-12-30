@@ -173,6 +173,11 @@ class FabricTests(unittest.TestCase):
     def test_tokens_only_go_to_fabric_hosts(self):
         with self.assertRaisesRegex(microsoft_iq.FabricError, "unexpected host"):
             microsoft_iq._send("GET", "https://example.com/v1", "secret", None, "application/json")
+        for lookalike in ("https://onelake.example.com/x", "https://api.fabric.microsoft.com.example.com/",
+                          "http://api.fabric.microsoft.com/v1"):
+            with self.subTest(url=lookalike), self.assertRaisesRegex(
+                    microsoft_iq.FabricError, "unexpected host"):
+                microsoft_iq._send("GET", lookalike, "secret", None, "application/json")
 
     def test_errors_do_not_include_query_strings_or_tokens(self):
         fabric = microsoft_iq.Fabric("secret-token", "s", send=lambda *_: (403, {}, b""))

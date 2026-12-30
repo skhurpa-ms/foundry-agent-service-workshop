@@ -18,8 +18,8 @@ import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
-from urllib.request import Request, urlopen
+from urllib.parse import quote, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 FABRIC_API = "https://api.fabric.microsoft.com/v1"
 FABRIC_RESOURCE = "https://api.fabric.microsoft.com"
@@ -311,15 +311,34 @@ class Fabric:
         self.wait(*self.call("POST", url, body))
 
 
+TOKEN_HOSTS = frozenset({urlsplit(FABRIC_API).hostname, urlsplit(ONELAKE_DFS).hostname})
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    """Fabric reports long-running work with Location on a 202, never a redirect.
+
+    Refusing redirects keeps the bearer token from following one to another host.
+    """
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+_OPENER = build_opener(_NoRedirect)
+
+
 def _send(method: str, url: str, token: str, data: bytes | None, content_type: str):
-    if not url.startswith(("https://api.fabric.microsoft.com/", "https://onelake.")):
+    parts = urlsplit(url)
+    if parts.scheme != "https" or parts.hostname not in TOKEN_HOSTS:
         raise FabricError("Refusing to send a token to an unexpected host.")
     headers = {"Authorization": f"Bearer {token}", "Content-Type": content_type}
     request = Request(url, data=data, method=method, headers=headers)  # noqa: S310 - https only
     try:
-        with urlopen(request, timeout=120) as response:  # noqa: S310 - https only
+        with _OPENER.open(request, timeout=120) as response:
             return response.status, dict(response.headers), response.read()
     except HTTPError as error:
+        if 300 <= error.code < 400:
+            raise FabricError(f"{method} {parts.path} was redirected. Not following it.") from None
         return error.code, dict(error.headers or {}), b""
     except URLError as error:
         raise FabricError(f"{method} {url.split('?')[0]} failed: {error.reason}") from None

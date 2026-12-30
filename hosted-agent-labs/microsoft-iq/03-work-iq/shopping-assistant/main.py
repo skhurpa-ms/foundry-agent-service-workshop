@@ -115,8 +115,10 @@ such as how to care for a material or what a product term means:
 - Never use it for store policies, order facts, prices, or stock.
 - Search queries leave the store through Web IQ. Never include order numbers,
   names, contact details, amounts, or other personal details in a query. The
-  store's web boundary blocks a query that contains them; if it does, rewrite
-  the query with only general terms, or answer without the web.
+  store's web boundary blocks order numbers, contact details, card numbers,
+  and amounts, but it can't recognize a name, so leaving names out is up to
+  you. If a query is blocked, rewrite it with only general terms, or answer
+  without the web.
 - Say which facts came from the web and name the sources it returns.
 
 All inventory access is read-only:

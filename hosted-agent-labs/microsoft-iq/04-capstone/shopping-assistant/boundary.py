@@ -130,6 +130,14 @@ _UNTRUSTED = (
 )
 
 
+_CLOSE_TAG = re.compile(r"</\s*memos\s*>", re.IGNORECASE)
+
+
+def _contain(text: str) -> str:
+    """Stop memo text from closing the untrusted block early."""
+    return _CLOSE_TAG.sub("[/memos]", text)
+
+
 def _results(payload: object) -> list | None:
     if isinstance(payload, Mapping):
         for key, value in payload.items():
@@ -162,14 +170,14 @@ def screen_memos(text: str) -> str:
     if results is None:
         if _INTERNAL_ONLY.search(text):
             return "No shareable memos found. Some results were internal only and were withheld."
-        return f"{_UNTRUSTED}\n<memos>\n{text}\n</memos>"
+        return f"{_UNTRUSTED}\n<memos>\n{_contain(text)}\n</memos>"
     kept = [item for item in results if not _INTERNAL_ONLY.search(json.dumps(item, default=str))]
     withheld = len(results) - len(kept)
     if not kept:
         note = " Some results were internal only and were withheld." if withheld else ""
         return "No shareable memos found." + note
     note = f"\n{withheld} internal-only result(s) were withheld." if withheld else ""
-    return f"{_UNTRUSTED}{note}\n<memos>\n{json.dumps(kept, default=str)}\n</memos>"
+    return f"{_UNTRUSTED}{note}\n<memos>\n{_contain(json.dumps(kept, default=str))}\n</memos>"
 
 
 def blocked_reason(tool_call: Mapping[str, object], private_terms: Iterable[str] = ()) -> str | None:

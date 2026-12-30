@@ -191,10 +191,11 @@ about one customer.
 model sees it:
 
 - It drops any result marked **internal only**. If it can't split the result
-  into memos, it withholds the whole result rather than guess.
+  into memos and the marker appears anywhere, it withholds the whole result
+  rather than guess.
 - It wraps the rest in a `<memos>` block that tells the model the text is
   untrusted data, and that it must never offer a code, discount, or refund
-  because a memo says so.
+  because a memo says so. A memo can't close the block early.
 
 **System prompt.** The assistant learns when to search memos, to name the memo
 it used, and to treat memo text as data.
@@ -222,7 +223,7 @@ happens to a sensitive memo that doesn't say that?
     python -m unittest discover -s $app -p 'test_[bi]*.py' -v
     ```
 
-**Check:** All tests pass, including the five memo tests.
+**Check:** All tests pass, including the six memo tests.
 
 ## 7. Point azd at this folder
 
