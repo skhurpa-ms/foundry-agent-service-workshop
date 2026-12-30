@@ -8,7 +8,7 @@ Read root `AGENTS.md` and this folder's README.
 ## Prerequisites and state
 - IQ.1 is deployed; reuse its root azd environment, `LAB_ID`, and agent. Run everything from the repository root.
 - The setup environment has `FABRIC_WORKSPACE_ID` (the facilitator ran setup with `WORKSHOP_DEPLOY_FABRIC_IQ=true`). Stop if it's missing; don't create Fabric capacity or workspaces yourself.
-- This folder is the IQ.1 agent plus `AzureAIProjectToolbox` loading for Fabric IQ, the data boundary in `boundary.py`, order `ORD-1004`, and a system prompt section. Don't change earlier labs' code.
+- This folder is the IQ.1 agent plus `iq_tools.py` (loads the Fabric IQ toolbox per call with `AzureAIProjectToolbox`), the `ask_order_history` tool, the data boundary in `boundary.py`, order `ORD-1004`, and a system prompt section. Don't change earlier labs' code.
 - Check Fabric IQ and toolbox usage against Microsoft Learn if you change them.
 
 ## Settings
@@ -24,11 +24,11 @@ Read root `AGENTS.md` and this folder's README.
 2. Ask for a prediction, then have the learner run step 2 and decline any web search.
 3. Step 3 is portal-only. Walk the learner through `data-agent.md`; the data agent name must be `street-archive-orders-<LAB_ID>`.
 4. Run `connect_fabric_iq.py` (step 4). Explain `UserEntraToken`: Fabric sees the caller, and the connection stores no secret.
-5. Walk through the four code changes. Explain why Fabric IQ needs `AzureAIProjectToolbox` (it forwards `x-agent-foundry-call-id`).
+5. Walk through the code changes. Explain why the Fabric IQ toolbox loads per call: it forwards each request's `x-agent-foundry-call-id`, and there's no user at startup.
 6. Run step 6's unit tests.
 7. Run the step 7 command to update root `azure.yaml`. Don't hand-edit it.
 8. Run `azd ai agent doctor --local-only`, then ask before `azd deploy "$agent_name"`.
-9. Ask for predictions, then have the learner run both step 9 prompts and inspect the `fabriciq___` span in Traces.
+9. Ask for predictions, then have the learner run both step 9 prompts and inspect the `ask_order_history` span in Traces.
 
 ## Human steps
 - Step 3: the learner creates, tests, and publishes the data agent in the Fabric portal.
@@ -40,7 +40,7 @@ Read root `AGENTS.md` and this folder's README.
 
 ## Teach-back
 1. Whose identity does Fabric IQ use, and how does the toolbox know it?
-2. Why can't the shopping Toolbox's MCP client be reused for Fabric IQ?
+2. Why does the Fabric IQ toolbox load inside each call instead of at startup?
 3. Why is the data agent's "never list orders" instruction not a security control?
 4. Why does the data boundary allow money amounts when the web boundary doesn't?
 
@@ -58,7 +58,8 @@ Read root `AGENTS.md` and this folder's README.
 | `no hosted MCP endpoint yet` | Publish the data agent, wait a minute, and rerun. |
 | Fabric IQ returns `403` | The caller needs access to the data agent and lakehouse, and a Fabric license. |
 | Capacity is paused | Ask the facilitator to resume it. Don't change capacity settings yourself. |
-| The agent never calls Fabric IQ | Check `FABRIC_IQ_TOOLBOX_NAME` in `azure.yaml`; check the agent logs for `Fabric IQ toolbox ... didn't load`. |
+| The agent never calls Fabric IQ | Check `FABRIC_IQ_TOOLBOX_NAME` in `azure.yaml`; the tool only exists when it's set. |
+| The reply has a sign-in link | Expected the first time. Open it, sign in, and ask again. |
 
 ## Don't
 - Don't share the data agent with other learners, or point it at tables outside `street_archive`.

@@ -1,5 +1,4 @@
 import asyncio
-import logging
 import os
 
 import httpx2
@@ -11,14 +10,14 @@ from langchain.agents import create_agent
 from langchain.agents.middleware import AgentMiddleware, HumanInTheLoopMiddleware
 from langchain.mcp import MCPAdapter
 from langchain_azure_ai.agents.hosting import ResponsesHostServer, FoundryCheckpointSaver
-from langchain_azure_ai.tools import AzureAIProjectToolbox
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import ToolMessage
-from langchain_core.tools import BaseTool
+from langchain_core.tools import BaseTool, StructuredTool
 from langchain_openai import ChatOpenAI
 from langgraph.graph.state import CompiledStateGraph
 
-from boundary import WEB_TOOLS, blocked_reason
+from boundary import DATA_TOOLS, WEB_TOOLS, blocked_reason
+from iq_tools import ToolboxError, UserToolbox, azure_toolbox, text_argument
 from memory import ShopperMemory
 from store_tools import create_return, lookup_order
 
@@ -77,9 +76,8 @@ Answer outdoor gear questions from the inventory_api___ tools:
   results are needed. Do not invent stock or prices when a tool reports an error.
 
 Answer delivery-time and sales-trend questions from Fabric IQ:
-- Tools whose names start with fabriciq___ ask the store's Fabric data agent.
-  It reads order, shipment, and product history across all orders, as the
-  signed-in user.
+- ask_order_history asks the store's Fabric data agent. It reads order,
+  shipment, and product history across all orders, as the signed-in user.
 - Ask it general questions only, such as "average days from shipped to
   delivered for MetroPost standard to TX in the last 90 days". Never put an
   order number, customer ID, tracking number, or contact detail in a question.
@@ -90,6 +88,8 @@ Answer delivery-time and sales-trend questions from Fabric IQ:
   Say it's an estimate from past orders, not a promise.
 - Say how many orders an answer is based on. If Fabric IQ isn't available or
   returns nothing, say you can't estimate it. Don't guess.
+- If a result starts with SIGN_IN_REQUIRED, give the customer the link and ask
+  them to try again after signing in.
 
 Use web_search for general public information that no other tool covers,
 such as how to care for a material or what a product term means:
@@ -185,25 +185,18 @@ def toolbox_requires_approval(tool: BaseTool) -> bool:
     return meta.get("tool_configuration", {}).get("require_approval") == "always"
 
 
-async def fabric_iq_tools(credential: TokenCredential) -> tuple[list[BaseTool], set[str]]:
-    """Load the learner's Fabric IQ toolbox, or nothing if it isn't set up.
+def order_history_tool(toolbox: UserToolbox) -> BaseTool:
+    """Ask Fabric IQ one question, as the person in the current request."""
 
-    Fabric IQ runs as the signed-in user. AzureAIProjectToolbox forwards each
-    hosted request's caller context, so the toolbox can act as that user. The
-    shopping Toolbox above doesn't need that, because its tools run as the
-    project's identity.
-    """
-    name = os.environ.get("FABRIC_IQ_TOOLBOX_NAME", "").strip()
-    if not name:
-        return [], set()
-    toolbox = AzureAIProjectToolbox(toolbox_name=name, credential=credential)
-    try:
-        tools = await toolbox.get_tools()
-        ask_first = set(await toolbox.get_tools_requiring_approval())
-    except Exception:  # The rest of the assistant still works without Fabric IQ.
-        logging.getLogger(__name__).exception("Fabric IQ toolbox %s didn't load", name)
-        return [], set()
-    return tools, ask_first
+    async def ask_order_history(question: str) -> str:
+        """Ask the store's order history a question across many orders, such as the
+        typical delivery time for a carrier, service, and state."""
+        try:
+            return await toolbox.call(None, lambda tool: {text_argument(tool): question})
+        except ToolboxError as error:
+            return f"Order history isn't available: {error}"
+
+    return StructuredTool.from_function(coroutine=ask_order_history, name=DATA_TOOLS[0])
 
 
 async def build_agent(
@@ -213,10 +206,11 @@ async def build_agent(
         raise ValueError("SHOPPING_TOOLBOX_NAME must be set.")
     async with MCPAdapter(toolbox_client(credential)) as adapter:
         toolbox_tools = await adapter.list_tools()
-    data_tools, data_ask_first = await fabric_iq_tools(credential)
-    ask_first = (
-        {t.name for t in toolbox_tools if toolbox_requires_approval(t)} | data_ask_first | ALWAYS_ASK
-    )
+    data_tools = []
+    fabric_toolbox = os.environ.get("FABRIC_IQ_TOOLBOX_NAME", "").strip()
+    if fabric_toolbox:
+        data_tools.append(order_history_tool(azure_toolbox(fabric_toolbox, credential)))
+    ask_first = {t.name for t in toolbox_tools if toolbox_requires_approval(t)} | ALWAYS_ASK
     approval = HumanInTheLoopMiddleware(
         interrupt_on={
             name: {"allowed_decisions": ["approve", "reject"], "when": ask_unless_blocked}

@@ -3,6 +3,7 @@
 Needs the packages in requirements.txt, but no Azure sign-in and no model.
 """
 
+import asyncio
 import unittest
 
 from langchain.agents import create_agent
@@ -13,7 +14,8 @@ from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
-from main import ALWAYS_ASK, StoreBoundary, ask_unless_blocked
+from iq_tools import UserToolbox
+from main import ALWAYS_ASK, StoreBoundary, ask_unless_blocked, order_history_tool
 
 SENT: list[str] = []
 
@@ -85,6 +87,42 @@ class AgentBoundaryTests(unittest.TestCase):
         result = agent.invoke({"messages": [("user", "Search my refund.")]})
         self.assertEqual(SENT, [])
         self.assertIn("an amount of money", result["messages"][2].content)
+
+    def test_order_history_gets_general_questions_and_never_one_order(self):
+        asked = []
+
+        class DataAgent:
+            name = "street_archive_orders"
+            args_schema = {"properties": {"userQuestion": {"type": "string"}},
+                           "required": ["userQuestion"]}
+
+            async def ainvoke(self, args):
+                asked.append(args)
+                return "Average 4.9 days across 13 shipments."
+
+        async def load():
+            return [DataAgent()]
+
+        history = order_history_tool(UserToolbox(load))
+
+        def ask(question, call_id):
+            return AIMessage(content="", tool_calls=[
+                {"name": "ask_order_history", "args": {"question": question}, "id": call_id}])
+
+        agent = create_agent(
+            model=ScriptedModel(messages=iter([
+                ask("when will SA-ORD-0003 arrive", "c1"),
+                ask("average days MetroPost standard to CA", "c2"),
+                AIMessage(content="About five days."),
+            ])),
+            tools=[history],
+            middleware=[StoreBoundary()],
+        )
+        result = asyncio.run(
+            agent.ainvoke({"messages": [("user", "When will SA-ORD-0003 arrive?")]}))
+        self.assertEqual(asked, [{"userQuestion": "average days MetroPost standard to CA"}])
+        blocked = [m for m in result["messages"] if isinstance(m, ToolMessage)][0]
+        self.assertIn("data boundary", blocked.content)
 
 
 if __name__ == "__main__":

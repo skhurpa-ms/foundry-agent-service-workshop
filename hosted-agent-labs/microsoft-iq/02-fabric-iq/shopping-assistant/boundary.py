@@ -17,8 +17,8 @@ from collections.abc import Iterable, Mapping
 
 # Tools whose arguments leave the store.
 WEB_TOOLS = frozenset({"web_search"})
-# Toolbox tools from the Fabric IQ data agent start with this server label.
-DATA_TOOL_PREFIX = "fabriciq___"
+# Tools that ask Fabric IQ about the store's orders.
+DATA_TOOLS = ("ask_order_history",)
 
 # Each rule names what it found, so the model can rewrite the query.
 _IDENTIFIERS: tuple[tuple[str, re.Pattern[str]], ...] = (
@@ -107,7 +107,7 @@ def blocked_reason(tool_call: Mapping[str, object], private_terms: Iterable[str]
     details that identify one customer. Other tools are never blocked here.
     """
     name = str(tool_call.get("name") or "")
-    if name.startswith(DATA_TOOL_PREFIX):
+    if name in DATA_TOOLS:
         return _data_reason(tool_call)
     if name not in WEB_TOOLS:
         return None

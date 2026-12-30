@@ -181,24 +181,30 @@ environment.`
 ## 5. Review the code
 
 Open `hosted-agent-labs/microsoft-iq/02-fabric-iq/shopping-assistant/`. It's
-the IQ.1 version with four changes.
+the IQ.1 version with a new module and four changes.
 
-**A second toolbox, loaded differently.** In
-[`main.py`](./shopping-assistant/main.py):
+**A second toolbox, loaded differently.** The shopping Toolbox's tools run as
+the project's identity, so the agent loads them once when it starts. Fabric IQ
+runs as the caller, and there's no caller when the agent starts. So
+[`iq_tools.py`](./shopping-assistant/iq_tools.py) loads the Fabric IQ toolbox
+inside each tool call:
 
 ```python
 toolbox = AzureAIProjectToolbox(toolbox_name=name, credential=credential)
-tools = await toolbox.get_tools()
+tools = await toolbox.aget_tools()  # inside the call, so it carries this request's user
 ```
 
-The shopping Toolbox tools run as the project's identity, so any MCP client
-works. Fabric IQ runs as the caller. For that, each tool call has to carry the
-hosted request's `x-agent-foundry-call-id` header, so Foundry knows whose
-request it is. `AzureAIProjectToolbox` adds it for you. If the toolbox can't
-load, the assistant starts without Fabric IQ and says it can't estimate.
+`AzureAIProjectToolbox` adds the hosted request's `x-agent-foundry-call-id`
+header, so Foundry knows whose request it is. If the person needs to sign in
+first, the tool returns a sign-in link for them instead of an answer.
+
+The model doesn't see the toolbox's own tool. It sees one tool defined in
+[`main.py`](./shopping-assistant/main.py), `ask_order_history(question)`. That
+keeps the name stable for the boundary and keeps the call's shape under your
+control.
 
 **A data boundary.** In [`boundary.py`](./shopping-assistant/boundary.py),
-`blocked_reason` now also checks tools whose names start with `fabriciq___`.
+`blocked_reason` now also checks `ask_order_history`.
 It blocks a question that names an order number, a customer ID, a tracking
 number, or contact details. Fabric IQ gets questions about many orders, and
 `lookup_order` handles one customer's order. Money amounts are allowed here,
@@ -220,16 +226,19 @@ and to call the result an estimate.
 === "macOS / Linux (bash)"
 
     ```bash
-    python3 -m unittest discover -s "$app" -p test_boundary.py -v
+    python3 -m unittest discover -s "$app" -p "test_[bi]*.py" -v
     ```
 
 === "Windows (PowerShell)"
 
     ```powershell
-    python -m unittest discover -s $app -p test_boundary.py -v
+    python -m unittest discover -s $app -p 'test_[bi]*.py' -v
     ```
 
 **Check:** All tests pass, including the two Fabric IQ tests.
+
+The folder also has `test_iq_tools.py`, which checks that the toolbox is
+loaded on every call and that a sign-in request returns only a trusted link.
 
 ## 7. Point azd at this folder
 
@@ -309,7 +318,7 @@ order will likely arrive in about three more days, call it an estimate, and
 say how many past shipments it's based on.
 
 Open the agent's **Traces** tab in the [Foundry portal](https://ai.azure.com).
-Find the `execute_tool` span for the `fabriciq___` tool and read its input.
+Find the `execute_tool ask_order_history` span and read its input.
 
 **Check:** The Fabric IQ question names the carrier, service, and state, but
 not `ORD-1004`.

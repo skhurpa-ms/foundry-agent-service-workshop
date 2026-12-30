@@ -20,7 +20,7 @@ def run(*command: str) -> str | None:
 def boundary_tests_pass() -> bool:
     result = subprocess.run(
         [sys.executable, "-m", "unittest", "discover", "-s", str(LAB / "shopping-assistant"),
-         "-p", "test_boundary.py"],
+         "-p", "test_[bi]*.py"],
         cwd=ROOT, capture_output=True, text=True, check=False,
     )
     return result.returncode == 0

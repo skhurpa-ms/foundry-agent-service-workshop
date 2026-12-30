@@ -8,7 +8,7 @@ def search(query: str) -> dict[str, object]:
 
 
 def ask_fabric(question: str) -> dict[str, object]:
-    return {"name": "fabriciq___street_archive_orders", "args": {"question": question}}
+    return {"name": "ask_order_history", "args": {"question": question}}
 
 
 class WebBoundaryTests(unittest.TestCase):
