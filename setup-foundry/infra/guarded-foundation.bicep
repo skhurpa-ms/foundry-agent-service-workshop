@@ -39,6 +39,10 @@ param webChatOrigin string = 'http://localhost:5173'
 param webChatSuffix string
 param inventorySuffix string
 param serviceManagementReference string = ''
+param createFabricCapacity string = 'false'
+param fabricCapacityName string = ''
+param fabricCapacitySku string = 'F2'
+param fabricCapacityAdmin string = '__none__'
 var moduleSuffix = take(deploymentId, 32)
 var resolvedInventorySuffix = inventorySuffix == '__auto__'
   ? uniqueString(subscriptionResourceId('Microsoft.Resources/resourceGroups', resourceGroupName))
@@ -61,6 +65,21 @@ module webChatAuth 'webchat-entra.bicep' = if (groupOwner == ownerToken && setup
     principalId: principalId
     webChatOrigin: webChatOrigin
     serviceManagementReference: serviceManagementReference
+  }
+}
+
+module fabricCapacity 'fabric-capacity.bicep' = if (groupOwner == ownerToken && setupMode != 'advanced' && createFabricCapacity == 'true' && fabricCapacityAdmin != '__none__') {
+  name: 'fabric-capacity-${moduleSuffix}'
+  scope: resourceGroup(resourceGroupName)
+  params: {
+    location: location
+    capacityName: fabricCapacityName
+    sku: fabricCapacitySku
+    admins: [
+      fabricCapacityAdmin
+    ]
+    ownerToken: ownerToken
+    deploymentId: deploymentId
   }
 }
 
@@ -159,3 +178,5 @@ output inventoryMcpServicePrincipalId string = inventory.?outputs.mcpServicePrin
 output inventoryMcpReadRoleId string = inventory.?outputs.mcpReadRoleId ?? ''
 output webChatClientId string = webChatAuth.?outputs.clientId ?? ''
 output webChatOrigin string = webChatAuth.?outputs.origin ?? ''
+output fabricCapacityId string = fabricCapacity.?outputs.id ?? ''
+output fabricCapacityName string = fabricCapacity.?outputs.name ?? ''

@@ -55,6 +55,20 @@ param deployWebChatAuth string = 'true'
 ])
 param webChatOrigin string = 'http://localhost:5173'
 param inventorySuffix string = '__auto__'
+@description('Create a Fabric capacity for the optional Microsoft IQ add-on. Hooks set this to false when a shared capacity or workspace is configured.')
+@allowed([
+  'true'
+  'false'
+])
+param createFabricCapacity string = 'false'
+@allowed([
+  'F2'
+  'F4'
+  'F8'
+])
+param fabricCapacitySku string = 'F2'
+@description('Capacity admin, normally the signed-in user principal name. __none__ when no capacity is created.')
+param fabricCapacityAdmin string = '__none__'
 @description('Service management reference, such as a Service Tree ID, for tenants that require one on new app registrations. __none__ leaves it unset.')
 param serviceManagementReference string = '__none__'
 param resourceGroupNameOverride string = '__auto__'
@@ -176,6 +190,7 @@ var resolvedSearchLocation = searchLocation == '__auto__' ? location : searchLoc
 var resolvedServiceManagementReference = serviceManagementReference == '__none__' ? '' : serviceManagementReference
 var moduleSuffix = take(deploymentId, 32)
 var webChatSuffix = uniqueString(tenant().tenantId, environmentName, principalId)
+var fabricCapacityName = 'fc${take(uniqueString(subscription().id, environmentName, principalId), 13)}'
 
 @onlyIfNotExists()
 resource workshopGroup 'Microsoft.Resources/resourceGroups@2024-03-01' = if (reuseResourceGroup != 'true') {
@@ -235,6 +250,10 @@ module foundation 'guarded-foundation.bicep' = {
     webChatSuffix: webChatSuffix
     inventorySuffix: inventorySuffix
     serviceManagementReference: resolvedServiceManagementReference
+    createFabricCapacity: createFabricCapacity
+    fabricCapacityName: fabricCapacityName
+    fabricCapacitySku: fabricCapacitySku
+    fabricCapacityAdmin: fabricCapacityAdmin
   }
 }
 
@@ -268,3 +287,5 @@ output INVENTORY_MCP_READ_ROLE_ID string = foundation.outputs.inventoryMcpReadRo
 output WEBCHAT_CLIENT_ID string = foundation.outputs.webChatClientId
 output WEBCHAT_TENANT_ID string = tenant().tenantId
 output WEBCHAT_ORIGIN string = foundation.outputs.webChatOrigin
+output FABRIC_CAPACITY_ID string = foundation.outputs.fabricCapacityId
+output FABRIC_CAPACITY_NAME string = foundation.outputs.fabricCapacityName

@@ -1056,6 +1056,7 @@ class QuickPathHookTests(unittest.TestCase):
         existing_resources: list[dict] | None = None,
         registry_name_available: bool = True,
         service_reference: str = "",
+        extra_settings: dict[str, str] | None = None,
     ):
         temp = tempfile.TemporaryDirectory()
         root = Path(temp.name)
@@ -1176,6 +1177,8 @@ class QuickPathHookTests(unittest.TestCase):
                 "project-workshop-test" if existing_legacy_names else ""
             ),
         }
+        for name, value in (extra_settings or {}).items():
+            process_env[f"TEST_AZD_{name}"] = value
         if principal_id is None:
             process_env.pop("AZURE_PRINCIPAL_ID", None)
         else:
@@ -1272,6 +1275,47 @@ class QuickPathHookTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("WORKSHOP_DEPLOY_WEBCHAT_AUTH must be true or false", result.stdout)
         self.assertNotIn("WORKSHOP_SETUP_MODE=quick", environment_changes)
+
+    def test_preprovision_leaves_the_microsoft_iq_add_on_off_by_default(self):
+        result, environment_changes = self.run_preprovision("yes\n", deploy_inventory="false")
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("Microsoft IQ add-on", result.stdout)
+        self.assertIn("WORKSHOP_CREATE_FABRIC_CAPACITY=false", environment_changes)
+
+    def test_preprovision_plans_a_fabric_capacity_for_the_microsoft_iq_add_on(self):
+        result, environment_changes = self.run_preprovision(
+            "yes\n",
+            deploy_inventory="false",
+            extra_settings={
+                "WORKSHOP_DEPLOY_FABRIC_IQ": "true",
+                "WORKSHOP_FABRIC_CAPACITY_ADMIN": "learner@contoso.example",
+            },
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        plan = result.stdout.split("Approve these changes?")[0]
+        self.assertIn("Fabric capacity F2 in swedencentral", plan)
+        self.assertIn("no customer or payment records", plan)
+        self.assertIn("bills by the hour while it runs", plan)
+        self.assertIn("WORKSHOP_CREATE_FABRIC_CAPACITY=true", environment_changes)
+        self.assertIn(
+            "WORKSHOP_FABRIC_CAPACITY_ADMIN=learner@contoso.example", environment_changes
+        )
+
+    def test_preprovision_rejects_invalid_microsoft_iq_settings(self):
+        for name, value, message in (
+            ("WORKSHOP_DEPLOY_FABRIC_IQ", "maybe", "WORKSHOP_DEPLOY_FABRIC_IQ must be"),
+            ("WORKSHOP_FABRIC_CAPACITY_SKU", "F64", "WORKSHOP_FABRIC_CAPACITY_SKU must be"),
+            ("WORKSHOP_WORKIQ_CONNECTION", "work-iq", "WORKSHOP_WORKIQ_SITE_URL must be"),
+        ):
+            with self.subTest(name=name):
+                result, environment_changes = self.run_preprovision(
+                    "yes\n", extra_settings={name: value}
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stdout)
+                self.assertNotIn("WORKSHOP_SETUP_MODE=quick", environment_changes)
 
     def test_preprovision_supports_https_web_chat_origin_and_rejects_invalid_values(self):
         default_result, default_changes = self.run_preprovision("yes\n")
@@ -1859,7 +1903,7 @@ class QuickPathInfrastructureTests(unittest.TestCase):
             package = project / "setup_foundry"
             package.mkdir()
             shutil.copyfile(HOOK, project / "hooks.py")
-            for name in ("__init__.py", "shared.py"):
+            for name in ("__init__.py", "shared.py", "microsoft_iq.py"):
                 shutil.copyfile(HOOK.parent / "setup_foundry" / name, package / name)
 
             api_project = project / "inventory-api"

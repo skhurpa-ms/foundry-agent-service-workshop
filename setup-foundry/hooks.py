@@ -20,6 +20,7 @@ from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 from uuid import UUID, uuid4
 
+from setup_foundry import microsoft_iq
 from setup_foundry.shared import (
     AZ,
     ACCOUNT_MISMATCH,
@@ -1417,6 +1418,13 @@ def preprovision() -> int:
         )
         return 1
 
+    try:
+        fabric_plan = microsoft_iq.plan_fabric(setting)
+        work_iq_plan = microsoft_iq.plan_work_iq(setting)
+    except ValueError as error:
+        print(f"{error} No Azure resources were changed.")
+        return 1
+
     subscription = current_subscription()
     location = os.environ.get("AZURE_LOCATION") or setting("AZURE_LOCATION")
     if not subscription:
@@ -1760,6 +1768,18 @@ def preprovision() -> int:
             )
             return 1
 
+    if not microsoft_iq_preflight(fabric_plan, location):
+        return 1
+    if fabric_plan["WORKSHOP_CREATE_FABRIC_CAPACITY"] == "true":
+        admin = fabric_capacity_admin(principal_id)
+        if not admin:
+            print(
+                "Microsoft IQ add-on: couldn't find your user principal name for the "
+                "Fabric capacity admin. Set WORKSHOP_FABRIC_CAPACITY_ADMIN, then rerun. "
+                "No Azure resources were changed."
+            )
+            return 1
+        fabric_plan["WORKSHOP_FABRIC_CAPACITY_ADMIN"] = admin
     show_app_registration_metadata_notice(
         deploy_inventory, deploy_webchat_auth, service_reference
     )
@@ -1838,6 +1858,8 @@ def preprovision() -> int:
             )
     elif mode != "advanced":
         print("  Local web chat app registration: skipped")
+    for line in microsoft_iq.plan_lines(fabric_plan, work_iq_plan, location):
+        print(line)
     role_summary = ROLE_SUMMARY + (
         ", plus AcrPull for the inventory registry identity and the "
         "Inventory.Read app role for you and the project identity"
@@ -1861,6 +1883,11 @@ def preprovision() -> int:
         )
     if deploy_webchat_auth == "true":
         print("  The web chat app registration has no Azure resource or runtime charge.")
+    if fabric_plan["WORKSHOP_CREATE_FABRIC_CAPACITY"] == "true":
+        print(
+            "  A Fabric capacity bills by the hour while it runs, even when idle: "
+            "https://azure.microsoft.com/pricing/details/microsoft-fabric/"
+        )
     if deploy_inventory == "true":
         print("  https://azure.microsoft.com/pricing/details/container-apps/")
         print("  https://azure.microsoft.com/pricing/details/container-registry/")
@@ -1890,6 +1917,8 @@ def preprovision() -> int:
             "AZURE_SUBSCRIPTION_ID": subscription,
         }
     )
+    values.update(fabric_plan)
+    values.update(work_iq_plan)
     for name, explicit_value in explicit_name_settings.items():
         if not explicit_value:
             values.pop(name, None)
@@ -2458,12 +2487,106 @@ def deployinventory() -> int:
     return 0 if auth_ready and (call_ready or (call_ready is None and toolbox_ready)) else 1
 
 
+def fabric_capacity_admin(principal_id: str) -> str | None:
+    """The capacity admin: an explicit setting, the signed-in UPN, or a service principal's ID."""
+    configured = setting("WORKSHOP_FABRIC_CAPACITY_ADMIN", microsoft_iq.NONE)
+    if configured and configured != microsoft_iq.NONE:
+        return configured
+    account = az_json("account", "show", "--query", "user")
+    if isinstance(account, dict) and account.get("type") == "servicePrincipal":
+        return principal_id or None
+    upn = az_json("ad", "signed-in-user", "show", "--query", "userPrincipalName")
+    return upn if isinstance(upn, str) and "@" in upn else None
+
+
+def microsoft_iq_preflight(fabric_plan: dict[str, str], location: str) -> bool:
+    """Stop before any change when a shared Fabric capacity can't serve this region."""
+    capacity_id = fabric_plan.get("WORKSHOP_FABRIC_CAPACITY_ID", microsoft_iq.NONE)
+    if fabric_plan.get("WORKSHOP_DEPLOY_FABRIC_IQ") != "true":
+        return True
+    if capacity_id == microsoft_iq.NONE:
+        return True
+    capacity = az_rest(
+        "GET", f"{ARM}{capacity_id}?api-version=2023-11-01", resource=ARM
+    )
+    if not capacity:
+        print(
+            "Microsoft IQ add-on: can't read WORKSHOP_FABRIC_CAPACITY_ID. Ask your "
+            "facilitator for Reader access to it. No Azure resources were changed."
+        )
+        return False
+    if not microsoft_iq.same_region(capacity.get("location"), location):
+        print(
+            "Microsoft IQ add-on: the shared Fabric capacity must be in the same region "
+            f"as your Foundry project ({location}). No Azure resources were changed."
+        )
+        return False
+    return True
+
+
+def microsoft_iq_postprovision(environment: str) -> int:
+    """Prepare the optional Microsoft IQ add-on. Returns 0 when it's off or ready."""
+    deploy_fabric = (setting("WORKSHOP_DEPLOY_FABRIC_IQ", "false") or "false").lower() == "true"
+    connection = setting("WORKSHOP_WORKIQ_CONNECTION", microsoft_iq.NONE) or microsoft_iq.NONE
+    status = 0
+    if deploy_fabric:
+        workspace_id = setting("WORKSHOP_FABRIC_WORKSPACE_ID", microsoft_iq.NONE)
+        capacity_id = setting("WORKSHOP_FABRIC_CAPACITY_ID", microsoft_iq.NONE)
+        if capacity_id in (None, "", microsoft_iq.NONE):
+            capacity_id = setting("FABRIC_CAPACITY_ID")
+        capacity_name = (capacity_id or "").rstrip("/").rsplit("/", 1)[-1] or None
+        try:
+            fabric = microsoft_iq.Fabric(
+                microsoft_iq.access_token(microsoft_iq.FABRIC_RESOURCE, az=AZ),
+                microsoft_iq.access_token(microsoft_iq.STORAGE_RESOURCE, az=AZ),
+            )
+            saved = microsoft_iq.prepare_fabric(
+                fabric,
+                capacity_name=capacity_name,
+                workspace_id=None if workspace_id in (None, "", microsoft_iq.NONE) else workspace_id,
+                workspace_name=f"street-archive-{environment}",
+                records=REPO / "data" / "synthetic" / "records",
+            )
+        except (microsoft_iq.FabricError, OSError, ValueError, KeyError) as error:
+            print(f"Microsoft IQ add-on: Fabric not ready; {error}")
+            status = 1
+        else:
+            if not set_settings(saved, environment):
+                status = 1
+    if connection != microsoft_iq.NONE:
+        project_id = setting("AZURE_AI_PROJECT_ID")
+        found = az_rest(
+            "GET",
+            f"{ARM}{project_id}/connections/{quote(connection)}?api-version={CONNECTION_API}",
+            resource=ARM,
+        ) if project_id else None
+        problem = microsoft_iq.check_work_iq_connection(found)
+        if problem:
+            print(
+                f"Microsoft IQ add-on: Work IQ connection {connection} isn't usable; "
+                f"{problem}. See docs/microsoft-iq-tenant-setup.md."
+            )
+            status = 1
+        else:
+            print(f"Microsoft IQ add-on: Work IQ connection {connection} is ready")
+    return status
+
+
 def main(argv: list[str] | None = None) -> int:
     phase = (argv or sys.argv[1:])
     if phase == ["preprovision"]:
         return preprovision()
     if phase == ["postprovision"]:
-        return postprovision()
+        status = postprovision()
+        if status == 0 and setting("WORKSHOP_SETUP_MODE") != "advanced":
+            status = microsoft_iq_postprovision(os.environ.get("AZURE_ENV_NAME", "").strip())
+        return status
+    if phase == ["microsoft-iq"]:
+        environment = os.environ.get("AZURE_ENV_NAME", "").strip()
+        if not environment:
+            print("AZURE_ENV_NAME is missing; select the setup environment first.")
+            return 1
+        return microsoft_iq_postprovision(environment)
     if phase == ["deployinventory"]:
         return deployinventory()
     if phase == ["draininventory"]:
@@ -2481,7 +2604,8 @@ def main(argv: list[str] | None = None) -> int:
             if environment is not None:
                 os.environ["AZURE_ENV_NAME"] = environment
     print(
-        "Usage: hooks.py {preprovision|postprovision|deployinventory|draininventory|drainmcp"
+        "Usage: hooks.py {preprovision|postprovision|microsoft-iq|deployinventory|draininventory"
+        "|drainmcp"
         "|allow-mcp-client CLIENT_ID|verify-inventory-mcp ENVIRONMENT}"
     )
     return 2

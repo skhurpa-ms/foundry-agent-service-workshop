@@ -41,6 +41,10 @@ jobs:
         run: .venv/bin/python -m pytest
       - name: Test Lab 04's lab checks
         run: python -m unittest discover -s hosted-agent-labs/04-memory -p test_lab.py
+      - name: Test the Microsoft IQ add-on's stdlib checks
+        run: |
+          python -m unittest discover -s hosted-agent-labs/microsoft-iq/01-web-iq -p test_lab.py
+          python -m unittest discover -s hosted-agent-labs/microsoft-iq/01-web-iq/shopping-assistant -p test_boundary.py
       - name: Test Lab 01.1
         working-directory: hosted-agent-labs/01-hosted-agent/01-create-langgraph-agent/shopping-assistant
         run: |
