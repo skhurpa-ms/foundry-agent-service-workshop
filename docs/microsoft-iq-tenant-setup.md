@@ -72,6 +72,23 @@ The Fabric data agent needs a paid F2 or larger capacity. A trial capacity
 won't do. See
 [data agent requirements](https://learn.microsoft.com/fabric/data-science/data-agent-tenant-settings).
 
+Two things to check before the workshop, because both can take days to fix:
+
+- **Capacity quota.** A subscription can have a Fabric quota of 0 capacity
+  units (CU) in a region, and an F2 needs 2 CU. Check the limit with
+  `az rest --method get --url "https://management.azure.com/subscriptions/<subscription-id>/providers/Microsoft.Fabric/locations/<region>/usages?api-version=2023-11-01"`
+  and look at `CapacityQuota`. To raise it, go to **Quotas** >
+  **Microsoft Fabric** in the Azure portal. If the portal declines, open a
+  support request for **Service and subscription limits (quotas)**.
+- **Who creates and administers the capacity.** The capacity admin must be a
+  user who belongs to the tenant. A B2B account, one that signs in from
+  another organization's tenant, can't be the admin, and Azure rejects the
+  capacity with `Unable to authorize with Azure Active Directory` when a B2B
+  account creates it. This applies even when the B2B account is a member
+  with Global Administrator. Create the capacity, and run the Fabric labs,
+  with an account created in the tenant itself. See
+  [Buy Fabric capacity in Azure](https://learn.microsoft.com/fabric/enterprise/buy-subscription#buy-an-azure-sku).
+
 ### Work IQ
 
 Microsoft Learn pages disagree on what a Work IQ user needs:
@@ -859,6 +876,8 @@ use it, and Work IQ policy still controls it.
 | Setup says `can't read WORKSHOP_FABRIC_CAPACITY_ID` | The learner lacks Azure Reader on the shared capacity. Grant it as in option B. |
 | Setup says the shared capacity must be in the same region | Use a capacity in the Foundry project's region, or create the project in the capacity's region. |
 | `Fabric can't see capacity ... Check that you're its admin` | For a setup-created capacity, the signed-in user isn't the capacity admin. Set `WORKSHOP_FABRIC_CAPACITY_ADMIN` and rerun. For a shared one, add the learner to the capacity's contributor permissions. Tenant settings can take an hour to apply. |
+| Creating the capacity fails with `Unable to authorize with Azure Active Directory` | The account running setup signs in from another tenant (B2B). Run setup as an account created in this tenant, with a Fabric licence. See [Licences and billing](#microsoft-fabric). |
+| Creating the capacity fails with `exceeded subscription's regional Microsoft Fabric capacity quota` | The subscription has no Fabric quota in that region. Request 2 CU or more, as in [Licences and billing](#microsoft-fabric). |
 | `Fabric capacity ... isn't active. Resume it, then rerun.` | The capacity is paused. [Resume it](#pause-and-resume-the-capacity). |
 | Setup can't create the workspace or lakehouse | Check **Create workspaces** and **Users can create Fabric items** for the learner. In option C, check the learner is a Contributor. |
 | `Work IQ connection ... isn't usable` | The connection is missing from the project, points somewhere else, or uses another auth type. Run the GET in [Create the Work IQ connection](#create-the-work-iq-connection) and check `target` and `authType`. |
