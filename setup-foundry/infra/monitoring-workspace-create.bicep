@@ -20,6 +20,8 @@ resource workspace 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
     // so trace readers need no role on the whole workspace.
     features: {
       enableLogAccessUsingOnlyResourcePermissions: true
+      // Accept data only from Microsoft Entra-authenticated callers, never a workspace key.
+      disableLocalAuth: true
     }
   }
 }

@@ -44,6 +44,8 @@ SEARCH_OFFERINGS_URL = (
     "?api-version=2026-09-01-preview"
 )
 SEARCH_API_VERSION = "2025-05-01"
+SEARCH_SKUS = ("basic", "serverless")
+SEARCH_SKU_LABELS = {"basic": "Basic", "serverless": "Serverless"}
 DEPLOYMENT_API_VERSION = "2025-06-01"
 FOUNDRY_USER_ROLE_ID = "53ca6127-db72-4b80-b1b0-d745d6d5456d"
 FOUNDRY_PROJECT_MANAGER_ROLE_ID = "eadc314b-1a2d-4efa-be10-5d325db5065e"
@@ -642,23 +644,26 @@ def embedding_model_options(models, usage) -> list[tuple[str, str, str, int]]:
     return options
 
 
-def _search_region_capabilities(region: object) -> tuple[bool, bool]:
+def _search_region_capabilities(
+    region: object, sku: str = "basic"
+) -> tuple[bool, bool]:
     if not isinstance(region, dict):
         return False, False
-    basic = any(
+    offered = any(
         isinstance(item, dict)
-        and (item.get("sku") or {}).get("name", "").lower() == "basic"
+        and (item.get("sku") or {}).get("name", "").lower() == sku
         for item in region.get("skus", [])
     )
     semantic = any(
         isinstance(item, dict) and item.get("name") == "SemanticSearch"
         for item in region.get("features", [])
     )
-    return basic, semantic
+    return offered, semantic
 
 
-def validate_search_region(search_location: str) -> bool:
+def validate_search_region(search_location: str, sku: str = "basic") -> bool:
     offerings = az_rest("post", SEARCH_OFFERINGS_URL)
+    label = SEARCH_SKU_LABELS.get(sku, sku)
     try:
         regions = offerings["regions"]
         if not isinstance(regions, list):
@@ -673,24 +678,27 @@ def validate_search_region(search_location: str) -> bool:
             ),
             None,
         )
-        basic, semantic = _search_region_capabilities(region)
+        offered, semantic = _search_region_capabilities(region, sku)
+        serverless_here = sku == "basic" and _search_region_capabilities(
+            region, "serverless"
+        ) == (True, True)
         available_regions = sorted(
             {
                 name
                 for item in regions
                 if isinstance(item, dict)
-                and all(_search_region_capabilities(item))
+                and all(_search_region_capabilities(item, sku))
                 and (name := str(item.get("regionName") or "").replace(" ", "").lower())
             }
         )
     except (TypeError, KeyError, AttributeError):
         print("Cannot check Azure AI Search availability; no resources were changed.")
         return False
-    if not basic or not semantic:
+    if not offered or not semantic:
         reason = (
-            f"Azure AI Search Basic tier is not available in {search_location} "
+            f"Azure AI Search {label} tier is not available in {search_location} "
             "right now."
-            if not basic
+            if not offered
             else f"Semantic ranker is not available in {search_location}."
         )
         print(
@@ -701,9 +709,16 @@ def validate_search_region(search_location: str) -> bool:
             "and rerun setup:\n"
             "  azd -C setup-foundry env set WORKSHOP_SEARCH_LOCATION <region>"
         )
+        if serverless_here:
+            print(
+                f"The Serverless tier is available in {search_location}. To use it "
+                "instead, set WORKSHOP_SEARCH_SKU before the first run and rerun "
+                "setup. A Search service can't change tiers after it's created.\n"
+                "  azd -C setup-foundry env set WORKSHOP_SEARCH_SKU serverless"
+            )
         if available_regions:
             print(
-                "Regions currently offering Basic tier and semantic ranker: "
+                f"Regions currently offering {label} tier and semantic ranker: "
                 + ", ".join(available_regions)
             )
         return False
@@ -831,7 +846,9 @@ def validate_model_and_search(
                         "in the setup-foundry azd environment, then rerun setup."
                     )
             return False
-    if check_search_region and not validate_search_region(args.search_location):
+    if check_search_region and not validate_search_region(
+        args.search_location, getattr(args, "search_sku", "basic")
+    ):
         return False
     search_service_name = getattr(args, "search_service_name", None) or search_name(
         args.account

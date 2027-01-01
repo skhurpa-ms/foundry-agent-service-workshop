@@ -1,4 +1,5 @@
 param searchLocation string
+param searchSku string
 param accountName string
 param projectName string
 param searchServiceName string
@@ -17,11 +18,12 @@ resource project 'Microsoft.CognitiveServices/accounts/projects@2025-06-01' exis
   name: projectName
 }
 
-resource search 'Microsoft.Search/searchServices@2025-05-01' = {
+// 2026-11-01 is the first API version that accepts the serverless tier.
+resource search 'Microsoft.Search/searchServices@2026-11-01' = {
   name: searchServiceName
   location: searchLocation
   sku: {
-    name: 'basic'
+    name: searchSku
   }
   identity: {
     type: 'SystemAssigned'
@@ -30,14 +32,21 @@ resource search 'Microsoft.Search/searchServices@2025-05-01' = {
     'workshop-setup-owner': ownerToken
     'workshop-setup-run': deploymentId
   }
-  properties: {
-    replicaCount: 1
-    partitionCount: 1
-    hostingMode: 'Default'
-    publicNetworkAccess: 'Enabled'
-    disableLocalAuth: true
-    semanticSearch: 'free'
-  }
+  // Serverless has no replicas, partitions, or hosting mode to set.
+  properties: union(
+    {
+      publicNetworkAccess: 'Enabled'
+      disableLocalAuth: true
+      semanticSearch: 'free'
+    },
+    searchSku == 'basic'
+      ? {
+          replicaCount: 1
+          partitionCount: 1
+          hostingMode: 'Default'
+        }
+      : {}
+  )
 }
 
 // Operation logs, including query text, for the Search service setup created.

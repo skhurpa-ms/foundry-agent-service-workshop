@@ -123,6 +123,11 @@ param modelCapacity string = '50'
 ])
 param searchLocation string = '__auto__'
 @allowed([
+  'basic'
+  'serverless'
+])
+param searchSku string = 'basic'
+@allowed([
   'text-embedding-3-small'
   'text-embedding-3-large'
 ])
@@ -226,6 +231,7 @@ module foundation 'guarded-foundation.bicep' = {
     modelSku: modelSku
     modelCapacity: modelCapacity
     searchLocation: resolvedSearchLocation
+    searchSku: searchSku
     embeddingModelName: embeddingModelName
     embeddingModelVersion: embeddingModelVersion
     embeddingSku: embeddingSku

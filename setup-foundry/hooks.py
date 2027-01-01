@@ -53,6 +53,8 @@ from setup_foundry.shared import (
     model_offered,
     validate_model_and_search,
     validate_search_region,
+    SEARCH_SKU_LABELS,
+    SEARCH_SKUS,
 )
 
 
@@ -284,7 +286,7 @@ def quick_preexisting_resources(plan: Namespace, owner_token: str) -> set[str] |
         "--subscription",
         plan.subscription,
         "--query",
-        "[].{id:id,tags:tags,location:location}",
+        "[].{id:id,tags:tags,location:location,sku:sku.name}",
     )
     if not isinstance(resources, list):
         print("Could not verify existing setup resources; no resources were changed.")
@@ -324,6 +326,19 @@ def quick_preexisting_resources(plan: Namespace, owner_token: str) -> set[str] |
                     f"(azd -C setup-foundry env set WORKSHOP_SEARCH_LOCATION "
                     f"{existing_location}), or delete this environment's resources "
                     "with azd -C setup-foundry down --purge and start again. "
+                    "No Azure resources were changed."
+                )
+                return None
+            existing_sku = str(resource.get("sku") or "").lower()
+            requested_sku = str(getattr(plan, "search_sku", "basic") or "basic")
+            if existing_sku and existing_sku != requested_sku:
+                print(
+                    f"This environment's Azure AI Search service {search_service_name} "
+                    f"uses the {existing_sku} tier, not {requested_sku}, and a Search "
+                    "service can't change tiers. Keep the existing tier "
+                    f"(azd -C setup-foundry env set WORKSHOP_SEARCH_SKU {existing_sku}), "
+                    "or delete this environment's resources with "
+                    "azd -C setup-foundry down --purge and start again. "
                     "No Azure resources were changed."
                 )
                 return None
@@ -1563,9 +1578,17 @@ def preprovision() -> int:
     if not search_location:
         print("Azure AI Search region is missing.")
         return 1
+    search_sku = (setting("WORKSHOP_SEARCH_SKU", "basic") or "basic").lower()
+    if search_sku not in SEARCH_SKUS:
+        print(
+            "WORKSHOP_SEARCH_SKU must be basic or serverless; "
+            "no Azure resources were changed."
+        )
+        return 1
     values.update(
         {
             "WORKSHOP_SEARCH_LOCATION": search_location,
+            "WORKSHOP_SEARCH_SKU": search_sku,
             "WORKSHOP_OWNER_TOKEN": setting(
                 "WORKSHOP_OWNER_TOKEN",
                 quick_owner_token(subscription, environment, principal_id),
@@ -1613,6 +1636,7 @@ def preprovision() -> int:
         sku=values["WORKSHOP_MODEL_SKU"],
         capacity=int(values["WORKSHOP_MODEL_CAPACITY"]),
         search_location=search_location,
+        search_sku=search_sku,
         embedding_model=values["WORKSHOP_EMBEDDING_MODEL"],
         embedding_model_version=values["WORKSHOP_EMBEDDING_MODEL_VERSION"],
         embedding_sku=values["WORKSHOP_EMBEDDING_SKU"],
@@ -1699,7 +1723,7 @@ def preprovision() -> int:
                     "name; no Azure resources were changed."
                 )
                 return 1
-    if not validate_search_region(plan.search_location):
+    if not validate_search_region(plan.search_location, plan.search_sku):
         return 1
     account_id = (
         f"/subscriptions/{subscription}/resourceGroups/{plan.resource_group}"
@@ -1797,7 +1821,10 @@ def preprovision() -> int:
         f"  Embedding model: {plan.embedding_model} {plan.embedding_model_version} "
         f"({plan.embedding_sku}, capacity {plan.embedding_capacity})"
     )
-    print(f"  Azure AI Search Basic in {search_location}: {search_service_name}")
+    print(
+        f"  Azure AI Search {SEARCH_SKU_LABELS[search_sku]} in {search_location}: "
+        f"{search_service_name}"
+    )
     print(
         f"  Monitoring: {app_insights_name} and {workspace_name} "
         "(Application Insights and Log Analytics, 30-day retention)"
@@ -1874,7 +1901,13 @@ def preprovision() -> int:
     )
     print(f"Automatic role assignments: {role_assignments}")
     print("Cost references:")
-    print("  Azure AI Search Basic bills hourly while the service exists.")
+    if search_sku == "serverless":
+        print(
+            "  Azure AI Search Serverless bills for queries, indexing, and stored "
+            "data, with no compute charge while idle."
+        )
+    else:
+        print("  Azure AI Search Basic bills hourly while the service exists.")
     print("  Foundry Memory model and memory operations can incur charges.")
     if deploy_inventory == "true":
         print(

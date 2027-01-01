@@ -11,6 +11,7 @@ param modelVersion string
 param modelSku string
 param modelCapacity string
 param searchLocation string
+param searchSku string
 param embeddingModelName string
 param embeddingModelVersion string
 param embeddingSku string
@@ -96,6 +97,7 @@ module foundation 'foundation.bicep' = if (groupOwner == ownerToken) {
     modelSku: modelSku
     modelCapacity: int(modelCapacity)
     searchLocation: searchLocation
+    searchSku: searchSku
     embeddingModelName: embeddingModelName
     embeddingModelVersion: embeddingModelVersion
     embeddingSku: embeddingSku

@@ -81,7 +81,11 @@ class SetupCommandTests(unittest.TestCase):
                 if identity in seen:
                     duplicates.append(identity)
                 seen.add(identity)
-                nested = (resource.get("properties") or {}).get("template")
+                properties = resource.get("properties")
+                # Properties built with an expression such as union() compile to a string.
+                nested = (
+                    properties.get("template") if isinstance(properties, dict) else None
+                )
                 if isinstance(nested, dict):
                     duplicates.extend(find_duplicates(nested))
             return duplicates

@@ -1,7 +1,7 @@
 # Foundry setup
 
 This azd project prepares a dedicated resource group, Foundry account and project,
-chat and embedding deployments, Azure AI Search Basic, and workspace-based
+chat and embedding deployments, Azure AI Search (Basic by default), and workspace-based
 Application Insights and Log Analytics. It also creates the `refund-policies` Foundry IQ knowledge
 base from the five customer policy PDFs for Lab 03. It does not deploy the
 shopping assistant or create memory stores or evaluations. By default it also
@@ -80,9 +80,15 @@ it until they're rebuilt.
 settings. Do not change them after provisioning. If pre-provision reports a
 global name collision, choose a different environment name before provisioning.
 
+`WORKSHOP_SEARCH_SKU` defaults to `basic`. Set it to `serverless` before the
+first `azd up` when the Search region doesn't offer Basic. A Search service
+can't change tiers later, so setup stops if the setting doesn't match an
+existing service.
+
 `WORKSHOP_DEPLOY_INVENTORY_APPS` defaults to `true`. Set it to `false` before
 the first `azd up` to skip both services and their dedicated environment,
-registry, and identity. Switching it off later doesn't delete existing
+registry, and identity. The services need a free Container Apps environment
+slot in the region; some subscriptions allow only one per region. Switching it off later doesn't delete existing
 resources or end their charges. The API loads its bundled catalog into memory
 at startup and exposes only product reads; no stock reservation, purchase, or
 inventory-changing endpoints are available. The MCP endpoint
@@ -230,7 +236,8 @@ the previous model across provisioning and interrupted synchronization. Do not e
 
 ## Cost and cleanup
 
-Search Basic bills hourly while it exists, including when idle. Model
+Search Basic bills hourly while it exists, including when idle. Search
+Serverless bills for queries, indexing, and stored data instead. Model
 deployments and requests, Application Insights, and Log Analytics can also
 incur charges; the workspace retains monitoring data for 30 days. The API has
 one running replica, and Registry Basic, MCP usage, and remote builds add

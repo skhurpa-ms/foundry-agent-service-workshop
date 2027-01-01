@@ -2624,6 +2624,19 @@ class QuickPathInfrastructureTests(unittest.TestCase):
         )
 
     @unittest.skipUnless(shutil.which("az"), "Azure CLI is required for Bicep snapshots")
+    def test_search_sku_sets_tier_and_drops_dedicated_capacity_for_serverless(self):
+        for sku, dedicated in (("basic", True), ("serverless", False)):
+            with self.subTest(sku=sku):
+                resources = self.quick_snapshot(f"param searchSku = '{sku}'\n")
+                [search] = [
+                    resource for resource in resources
+                    if resource["type"] == "Microsoft.Search/searchServices"
+                ]
+                self.assertEqual(search["sku"]["name"], sku)
+                self.assertIs(search["properties"]["disableLocalAuth"], True)
+                self.assertEqual("replicaCount" in search["properties"], dedicated)
+
+    @unittest.skipUnless(shutil.which("az"), "Azure CLI is required for Bicep snapshots")
     def test_quick_template_reads_traces_through_application_insights_only(self):
         resources = self.quick_snapshot()
         workspaces = [
@@ -2637,6 +2650,7 @@ class QuickPathInfrastructureTests(unittest.TestCase):
             ],
             True,
         )
+        self.assertIs(workspaces[0]["properties"]["features"]["disableLocalAuth"], True)
         reader_scopes = {
             scope for _, role, scope in self.role_grants(resources)
             if role == "73c42c96-874c-492b-b04d-ab87d138a893"
@@ -4424,4 +4438,90 @@ class SearchRegionTests(unittest.TestCase):
         self.assertEqual(saved["WORKSHOP_SEARCH_LOCATION"], "eastus2")
         self.assertIn("Azure AI Search Basic in eastus2:", output)
         mocks["approval"].assert_called_once()
+
+    SERVERLESS_ONLY = {
+        "regions": [
+            {
+                "regionName": "East US 2",
+                "skus": [{"sku": {"name": "serverless"}}],
+                "features": [{"name": "SemanticSearch"}],
+            }
+        ]
+    }
+
+    def test_basic_missing_but_serverless_offered_suggests_search_sku(self):
+        output = io.StringIO()
+        with (
+            mock.patch.object(shared, "az_rest", return_value=self.SERVERLESS_ONLY),
+            contextlib.redirect_stdout(output),
+        ):
+            ok = shared.validate_search_region("eastus2")
+
+        self.assertFalse(ok)
+        self.assertIn("Basic tier is not available in eastus2", output.getvalue())
+        self.assertIn(
+            "azd -C setup-foundry env set WORKSHOP_SEARCH_SKU serverless",
+            output.getvalue(),
+        )
+
+    def test_serverless_search_sku_continues_and_is_saved(self):
+        status, output, saved, mocks = self.run_mocked_preprovision(
+            settings={
+                "WORKSHOP_SEARCH_LOCATION": "eastus2",
+                "WORKSHOP_SEARCH_SKU": "serverless",
+            },
+            offerings=self.SERVERLESS_ONLY,
+            isatty=False,
+        )
+
+        self.assertEqual(status, 0, output)
+        self.assertEqual(saved["WORKSHOP_SEARCH_SKU"], "serverless")
+        self.assertIn("Azure AI Search Serverless in eastus2:", output)
+        self.assertIn("no compute charge while idle", output)
+        mocks["approval"].assert_called_once()
+
+    def test_unknown_search_sku_stops_before_changes(self):
+        status, output, saved, mocks = self.run_mocked_preprovision(
+            settings={"WORKSHOP_SEARCH_SKU": "standard"},
+            offerings=self.SERVERLESS_ONLY,
+        )
+
+        self.assertEqual(status, 1)
+        self.assertIn("WORKSHOP_SEARCH_SKU must be basic or serverless", output)
+        mocks["approval"].assert_not_called()
+        self.assertEqual(saved, {})
+
+    def test_existing_search_service_on_another_tier_blocks_provisioning(self):
+        name_id = shared.quick_name_id(SUBSCRIPTION, "workshop-test", PRINCIPAL_ID)
+        group_name = shared.quick_resource_group("workshop-test", PRINCIPAL_ID, name_id)
+        account_name = shared.quick_account_name(
+            SUBSCRIPTION, "workshop-test", PRINCIPAL_ID, name_id
+        )
+        search_svc = shared.quick_search_name(account_name, "workshop-test", name_id)
+        search_id = (
+            f"/subscriptions/{SUBSCRIPTION}/resourceGroups/{group_name}"
+            f"/providers/Microsoft.Search/searchServices/{search_svc}"
+        )
+        status, output, saved, mocks = self.run_mocked_preprovision(
+            settings={
+                "WORKSHOP_SEARCH_LOCATION": "eastus2",
+                "WORKSHOP_SEARCH_SKU": "serverless",
+            },
+            offerings=self.SERVERLESS_ONLY,
+            group_exists=True,
+            existing_resources=[
+                {
+                    "id": search_id,
+                    "tags": {"workshop-setup-owner": OWNER_TOKEN},
+                    "location": "eastus2",
+                    "sku": "basic",
+                }
+            ],
+        )
+
+        self.assertEqual(status, 1)
+        self.assertIn("uses the basic tier, not serverless", output)
+        self.assertIn("azd -C setup-foundry env set WORKSHOP_SEARCH_SKU basic", output)
+        mocks["approval"].assert_not_called()
+        self.assertEqual(saved, {})
 

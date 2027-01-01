@@ -201,8 +201,8 @@ setup and MCP client-list updates one at a time for the same server.
 
 **Phase 1: Check before creating anything.** The setup confirms that your
 region supports hosted agents, that the chat and embedding models are available
-with enough quota, and that Azure AI Search offers the Basic tier with agentic
-retrieval and semantic ranker. When inventory is enabled, it checks Container
+with enough quota, and that Azure AI Search offers the Basic tier (or the
+Serverless tier, if you chose it) with agentic retrieval and semantic ranker. When inventory is enabled, it checks Container
 Apps and Container Registry region availability. It also checks that the
 resource names are free.
 If any check fails, it stops without changing anything. It won't switch to a
@@ -365,7 +365,8 @@ Set these in your `setup-foundry` environment before you run
 | `WORKSHOP_MODEL` | Chat deployment name; default `gpt-6-luna`. |
 | `WORKSHOP_MODEL_VERSION` | Chat model version; default `2026-09-22`. |
 | `WORKSHOP_MODEL_SKU` / `WORKSHOP_MODEL_CAPACITY` | Default `GlobalStandard` / `50`. |
-| `WORKSHOP_SEARCH_LOCATION` | Defaults to the Foundry region; must support the required Search features and Basic tier. |
+| `WORKSHOP_SEARCH_LOCATION` | Defaults to the Foundry region; must support the required Search features and the Search tier you choose. |
+| `WORKSHOP_SEARCH_SKU` | Defaults to `basic`. Set to `serverless` before the first run when your region doesn't offer Basic. Serverless bills for queries, indexing, and stored data, with no compute charge while idle. A Search service can't change tiers after it's created. |
 | `WORKSHOP_EMBEDDING_MODEL` / `WORKSHOP_EMBEDDING_MODEL_VERSION` | Defaults to `text-embedding-3-small` / `1`; `text-embedding-3-large` is also supported. Usually chosen in the `azd -C setup-foundry up` model list instead. |
 | `WORKSHOP_EMBEDDING_SKU` / `WORKSHOP_EMBEDDING_CAPACITY` | Default `GlobalStandard` / `50`. |
 | `WORKSHOP_GRANT_ROLES` | Defaults to `true`; set to `false` only when an administrator will apply missing roles. |
@@ -583,8 +584,10 @@ section if something goes wrong.
 | `AZURE_PRINCIPAL_ID isn't a valid object ID` | Set it to your user object ID (a GUID, not your email address), or clear it with `azd -C setup-foundry env set AZURE_PRINCIPAL_ID ""`. |
 | `AZURE_ENV_NAME is missing` | From the repository root, run `azd -C setup-foundry up` again and enter an environment name, or run `azd -C setup-foundry env select <name>` to reuse one. |
 | The plan shows the wrong subscription | Answer no, run `azd -C setup-foundry env set AZURE_SUBSCRIPTION_ID <subscription-id>`, then run `azd -C setup-foundry up` again. |
-| A region, model, quota, or Search check fails | Choose a region that supports all of them, or [change the defaults](#customize-supported-settings). If only Azure AI Search Basic tier or semantic ranker is unavailable in your Foundry region, place Search in another region (such as `eastus2`) with `azd -C setup-foundry env set WORKSHOP_SEARCH_LOCATION <region>` and rerun `azd -C setup-foundry up`. The setup won't switch regions for you. |
+| A region, model, quota, or Search check fails | Choose a region that supports all of them, or [change the defaults](#customize-supported-settings). If only Azure AI Search Basic tier or semantic ranker is unavailable in your Foundry region, place Search in another region (such as `eastus2`) with `azd -C setup-foundry env set WORKSHOP_SEARCH_LOCATION <region>` and rerun `azd -C setup-foundry up`. If your region offers the Serverless tier and you must stay in that region, run `azd -C setup-foundry env set WORKSHOP_SEARCH_SKU serverless` instead. The setup won't switch regions or tiers for you. |
 | Container Apps or Container Registry isn't available in the selected region | Pick a region that supports all required services, or opt out of inventory before setup. |
+| `MaxNumberOfRegionalEnvironmentsInSubExceeded` | Your subscription already has as many Container Apps environments in this region as its quota allows, often just one in a shared or sandbox subscription. The inventory services need their own environment. Request a higher **Managed Environment Count** for the region under **Quotas** in the Azure portal, choose another region, or opt out of inventory before setup. Without inventory, the MCP, web API, and Toolbox labs in both tracks, and the Microsoft IQ catch-up script, can't run. |
+| The Search service already exists on a different tier | You changed `WORKSHOP_SEARCH_SKU` after Search was created. Switch back to the tier shown, or run `azd -C setup-foundry down --purge` and start again. |
 | `Not enough embedding quota` or `Not enough chat model quota` | Your subscription has used up its quota for that model in this region. If another embedding model is suggested, set `WORKSHOP_EMBEDDING_MODEL` to that name with `azd -C setup-foundry env set`, then run `azd -C setup-foundry up` again. Otherwise, lower the capacity, choose another region, or ask an administrator to request more quota. |
 | A resource name is already taken | Create a new environment with a different name, then run `azd -C setup-foundry up` again. |
 | The resource group already exists in a different region | You reused an environment name with a new region. Switch back to the region shown, or run `azd -C setup-foundry down --purge` first, or use a new environment name. |
@@ -604,7 +607,8 @@ section if something goes wrong.
 
 ## Cost and cleanup
 
-Azure AI Search Basic and Container Registry Basic bill while they exist. The
+Azure AI Search Basic and Container Registry Basic bill while they exist. A
+Serverless Search service bills only for use and stored data. The
 API has one running replica; MCP usage, remote builds, models, and monitoring
 can also add charges. An older setup's unused snapshot storage is retained and
 may still incur charges. Delete these resources when you finish the workshop.

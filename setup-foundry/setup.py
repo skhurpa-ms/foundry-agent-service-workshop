@@ -27,6 +27,8 @@ from setup_foundry.shared import (
     SEARCH_API_VERSION,
     SEARCH_OFFERINGS_URL,
     SEARCH_REGIONS,
+    SEARCH_SKU_LABELS,
+    SEARCH_SKUS,
     az_json,
     az_rest,
     ensure_role_assignment,
@@ -470,7 +472,7 @@ def reused_search_service_is_compatible(
         compatible = (
             resource.get("id", "").lower() == resource_id.lower()
             and properties.get("provisioningState") == "Succeeded"
-            and (resource.get("sku") or {}).get("name", "").lower() == "basic"
+            and (resource.get("sku") or {}).get("name", "").lower() in SEARCH_SKUS
             and value_case_insensitive(properties, "disableLocalAuth") is True
             and properties.get("semanticSearch", "").lower() != "disabled"
             and location in SEARCH_REGIONS
@@ -491,6 +493,7 @@ def reused_search_service_is_compatible(
         "endpoint": endpoint,
         "principal_id": principal_id,
         "location": location,
+        "sku": (resource.get("sku") or {}).get("name", "").lower(),
     }
 
 
@@ -635,6 +638,7 @@ def select_search_service(args: argparse.Namespace) -> bool:
         args.search_endpoint = compatible["endpoint"]
         args.search_principal_id = compatible["principal_id"]
         args.search_location = compatible["location"]
+        args.search_sku = compatible["sku"]
         return True
 
     resources = selectable_resources(args, "Microsoft.Search/searchServices")
@@ -659,6 +663,7 @@ def select_search_service(args: argparse.Namespace) -> bool:
         args.search_endpoint = selected["endpoint"]
         args.search_principal_id = selected["principal_id"]
         args.search_location = selected["location"]
+        args.search_sku = selected["sku"]
     return True
 
 
@@ -1703,7 +1708,7 @@ def verify_knowledge(
                 (search.get("tags") or {}).get("workshop-setup-owner") == owner_token
                 or getattr(args, "reuse_search_service", False)
             )
-            and (search.get("sku") or {}).get("name", "").lower() == "basic"
+            and (search.get("sku") or {}).get("name", "").lower() in SEARCH_SKUS
             and value_case_insensitive(search_properties, "disableLocalAuth") is True
             and (search.get("identity") or {}).get("principalId", "").lower()
             == search_identity.lower()
@@ -2845,6 +2850,12 @@ def main() -> int:
     parser.add_argument("--reuse-embedding-deployment", action="store_true")
     parser.add_argument("--search-service-name")
     parser.add_argument("--reuse-search-service", action="store_true")
+    parser.add_argument(
+        "--search-sku",
+        choices=SEARCH_SKUS,
+        default="basic",
+        help="Azure AI Search tier for a new service; use serverless where Basic isn't offered",
+    )
     parser.add_argument("--log-analytics-workspace-name")
     parser.add_argument("--reuse-log-analytics-workspace", action="store_true")
     parser.add_argument("--application-insights-name")
@@ -3113,6 +3124,7 @@ def main() -> int:
         args.search_endpoint = details["endpoint"]
         args.search_principal_id = details["principal_id"]
         args.search_location = details["location"]
+        args.search_sku = details["sku"]
     args.search_location = args.search_location.lower()
     if args.search_location not in SEARCH_REGIONS:
         print(
@@ -3212,8 +3224,14 @@ def main() -> int:
         "Cognitive Services OpenAI User for the Search identity on the Foundry account; "
         "and Cognitive Services OpenAI User for you on the project."
     )
+    search_cost = (
+        "Azure AI Search Serverless bills for queries, indexing, and stored data, with "
+        "no compute charge while idle."
+        if args.search_sku == "serverless"
+        else "Azure AI Search Basic bills hourly while the service exists, even when idle."
+    )
     print(
-        "Azure AI Search Basic bills hourly while the service exists, even when idle. "
+        f"{search_cost} "
         "Reusing a service does not stop its ongoing charges. Agentic retrieval and "
         "semantic ranking beyond free limits add charges: "
         "https://azure.microsoft.com/pricing/details/search/"
@@ -3333,8 +3351,8 @@ def main() -> int:
                 if item.get("regionName", "").replace(" ", "").lower()
                 == args.search_location
             )
-            basic = any(
-                (item.get("sku") or {}).get("name", "").lower() == "basic"
+            offered = any(
+                (item.get("sku") or {}).get("name", "").lower() == args.search_sku
                 for item in region.get("skus", [])
             )
             semantic = any(
@@ -3342,14 +3360,15 @@ def main() -> int:
                 for item in region.get("features", [])
             )
         except StopIteration:
-            basic = semantic = False
+            offered = semantic = False
         except (TypeError, KeyError, AttributeError):
             print("Cannot check Azure AI Search availability; no resources were changed.")
             return 1
-        if not basic:
+        if not offered:
             print(
-                f"Azure AI Search Basic tier is not available in {args.search_location} "
-                "right now. Choose a different Search region; setup does not substitute one."
+                f"Azure AI Search {SEARCH_SKU_LABELS[args.search_sku]} tier is not "
+                f"available in {args.search_location} right now. Choose a different "
+                "Search region or --search-sku; setup does not substitute one."
             )
             return 1
         if not semantic:
@@ -3603,6 +3622,7 @@ def main() -> int:
         "WORKSHOP_MODEL_SKU": args.sku,
         "WORKSHOP_MODEL_CAPACITY": str(args.capacity),
         "WORKSHOP_SEARCH_LOCATION": args.search_location,
+        "WORKSHOP_SEARCH_SKU": args.search_sku,
         "WORKSHOP_EMBEDDING_MODEL": args.embedding_model,
         "WORKSHOP_EMBEDDING_MODEL_VERSION": args.embedding_model_version,
         "WORKSHOP_EMBEDDING_SKU": args.embedding_sku,

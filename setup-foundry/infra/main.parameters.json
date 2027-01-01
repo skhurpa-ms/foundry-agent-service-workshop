@@ -26,6 +26,7 @@
     "modelSku": { "value": "${WORKSHOP_MODEL_SKU=GlobalStandard}" },
     "modelCapacity": { "value": "${WORKSHOP_MODEL_CAPACITY=50}" },
     "searchLocation": { "value": "${WORKSHOP_SEARCH_LOCATION=__auto__}" },
+    "searchSku": { "value": "${WORKSHOP_SEARCH_SKU=basic}" },
     "embeddingModelName": { "value": "${WORKSHOP_EMBEDDING_MODEL=text-embedding-3-small}" },
     "embeddingModelVersion": { "value": "${WORKSHOP_EMBEDDING_MODEL_VERSION=1}" },
     "embeddingSku": { "value": "${WORKSHOP_EMBEDDING_SKU=GlobalStandard}" },

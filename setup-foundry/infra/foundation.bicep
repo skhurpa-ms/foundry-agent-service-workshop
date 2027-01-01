@@ -7,6 +7,7 @@ param modelVersion string
 param modelSku string
 param modelCapacity int
 param searchLocation string
+param searchSku string
 param embeddingModelName string
 param embeddingModelVersion string
 param embeddingSku string
@@ -72,6 +73,7 @@ module children 'foundation-children.bicep' = {
     modelSku: modelSku
     modelCapacity: modelCapacity
     searchLocation: searchLocation
+    searchSku: searchSku
     embeddingModelName: embeddingModelName
     embeddingModelVersion: embeddingModelVersion
     embeddingSku: embeddingSku

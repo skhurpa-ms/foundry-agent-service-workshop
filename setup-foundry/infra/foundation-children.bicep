@@ -8,6 +8,7 @@ param modelVersion string
 param modelSku string
 param modelCapacity int
 param searchLocation string
+param searchSku string
 param embeddingModelName string
 param embeddingModelVersion string
 param embeddingSku string
@@ -143,6 +144,7 @@ module knowledge 'knowledge.bicep' = if (accountOwner == ownerToken) {
   name: 'knowledge-${moduleSuffix}'
   params: {
     searchLocation: searchLocation
+    searchSku: searchSku
     accountName: accountName
     projectName: projectName
     embeddingModelName: embeddingModelName

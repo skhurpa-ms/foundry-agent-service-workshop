@@ -1,4 +1,5 @@
 param searchLocation string
+param searchSku string
 param accountName string
 param projectName string
 param embeddingModelName string
@@ -50,6 +51,7 @@ module createdSearch 'knowledge-search-create.bicep' = if (reuseSearchService !=
   name: 'search-create-${moduleSuffix}'
   params: {
     searchLocation: searchLocation
+    searchSku: searchSku
     accountName: accountName
     projectName: projectName
     searchServiceName: searchServiceName
